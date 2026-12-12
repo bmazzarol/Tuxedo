@@ -49,6 +49,18 @@
       ReferenceOutputAssembly="false"
       Condition="$(BuiltInMonoRepo) == 'true'"
     />
+    <!--
+      Cutout's generator runs on Firebreak. Inside the monorepo Cutout is a
+      project reference, so Firebreak.dll has to be handed to the compiler here
+      as well; the published Cutout package carries it in its own analyzer
+      folder instead.
+    -->
+    <ProjectReference
+      Include="..\..\Firebreak\src\Firebreak\Firebreak.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      Condition="$(BuiltInMonoRepo) == 'true'"
+    />
   </ItemGroup>
   <!-- embedded files -->
   <ItemGroup>
