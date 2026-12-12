@@ -7,8 +7,7 @@
                                   .Select(x => x.ToString())
                                   .Distinct(StringComparer.Ordinal) -%}
 {{ u }}
-{% end -%}
-
+{% end %}
 namespace Tuxedo;
 
 /// <summary>
@@ -19,16 +18,14 @@ namespace Tuxedo;
 /// </remarks>
 internal static class RefinementService
 {
-{%- foreach model in refinedTypeDetails -%}
-
+{%- foreach model in refinedTypeDetails %}
     private static string? TestAgainst{{ model.RefinedType }}{{ model.GenericDetails?.Parameters }}(object value){% if model.GenericDetails?.Constraints is {} constraints %} {{constraints}}{% end %}
     {
-{% if model.IsTuple -%}
+{%- if model.IsTuple %}
         return !{{model.Namespace}}.{{model.RefinedType}}{{model.GenericDetails?.Parameters}}.TryParse(({{model.RawType}})value, out _, out var errorMessage) ? errorMessage : null;
-{%- else -%}
+{%- else %}
         return value is {{model.RawType}} rt && !{{model.Namespace}}.{{model.RefinedType}}{{model.GenericDetails?.Parameters}}.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
 {%- end %}
     }
-{% end -%}
-
+{% end %}
 }
