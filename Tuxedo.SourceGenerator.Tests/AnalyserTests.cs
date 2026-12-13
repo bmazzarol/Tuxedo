@@ -95,7 +95,7 @@ public sealed class AnalyserTests
 
                 internal static class RefinementService
                 {
-                    private static string? TestAgainstTrueBool(object value)
+                    private static string? TestAgainstTuxedoTrueBool(object value)
                     {
                         return value is bool rt && !Tuxedo.TrueBool.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
                     }

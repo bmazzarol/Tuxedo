@@ -1,6 +1,8 @@
 #pragma warning disable RS2008
 
+using System;
 using System.Collections.Immutable;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -41,17 +43,19 @@ public sealed partial class InvalidConstAssignmentAnalyser : DiagnosticAnalyzer
                 return;
             }
 
-            _refinementService ??= new Lazy<RefinementService?>(() =>
-                RefinementService.Build(
-                    compilationContext.Compilation,
-                    compilationContext.CancellationToken
-                )
+            // the service belongs to this compilation. A field on the analyzer
+            // would be shared by every compilation the analyzer instance runs
+            // over, and the predicates would come from the wrong one.
+            // Building it means emitting the compilation, so it is built on first
+            // use: a project that refines nothing never pays for the emit
+            var refinementService = new Lazy<RefinementService?>(
+                () =>
+                    RefinementService.Build(
+                        compilationContext.Compilation,
+                        compilationContext.CancellationToken
+                    ),
+                LazyThreadSafetyMode.ExecutionAndPublication
             );
-
-            if (_refinementService.Value is not { } refinementService)
-            {
-                return;
-            }
 
             compilationContext.RegisterOperationAction(
                 analysisContext => AnalyzeInvocation(analysisContext, refinementService),
@@ -72,7 +76,7 @@ public sealed partial class InvalidConstAssignmentAnalyser : DiagnosticAnalyzer
 
     private static void AnalyzeInvocation(
         OperationAnalysisContext ctx,
-        RefinementService refinementService
+        Lazy<RefinementService?> refinementService
     )
     {
         var operation = (IInvocationOperation)ctx.Operation;
@@ -92,29 +96,32 @@ public sealed partial class InvalidConstAssignmentAnalyser : DiagnosticAnalyzer
         TryTestAndReport(
             ctx,
             refinementService,
-            fullTypeName: operation.TargetMethod.ContainingType.ToDisplayString(),
+            refinedType: operation.TargetMethod.ContainingType,
             constantValue
         );
     }
 
-    private static bool IsExplicitConversionToRefinedType(IConversionOperation operation)
+    private static ITypeSymbol? RefinedTypeBeingConvertedTo(IConversionOperation operation)
     {
-        return operation.Conversion
-                is {
-                    IsImplicit: false,
-                    IsUserDefined: true,
-                    MethodSymbol: { ContainingType: { } ct, Name: "op_Explicit" }
-                }
-            && ct.IsRefinedType();
+        if (
+            operation.Conversion
+            is not { IsUserDefined: true, MethodSymbol: { ContainingType: { } ct } }
+        )
+        {
+            return null;
+        }
+
+        return ct.IsRefinedType() ? ct : null;
     }
 
     private static void AnalyzeConversion(
         OperationAnalysisContext ctx,
-        RefinementService refinementService
+        Lazy<RefinementService?> refinementService
     )
     {
         var operation = (IConversionOperation)ctx.Operation;
-        if (!IsExplicitConversionToRefinedType(operation))
+        var refinedType = RefinedTypeBeingConvertedTo(operation);
+        if (refinedType is null)
         {
             return;
         }
@@ -125,24 +132,25 @@ public sealed partial class InvalidConstAssignmentAnalyser : DiagnosticAnalyzer
             return;
         }
 
-        TryTestAndReport(
-            ctx,
-            refinementService,
-            fullTypeName: operation.Conversion.MethodSymbol!.ContainingType.ToDisplayString(),
-            constantValue
-        );
+        TryTestAndReport(ctx, refinementService, refinedType, constantValue);
     }
 
     private static void TryTestAndReport(
         OperationAnalysisContext ctx,
-        RefinementService refinementService,
-        string fullTypeName,
+        Lazy<RefinementService?> refinementService,
+        ITypeSymbol refinedType,
         object constantValue
     )
     {
         try
         {
-            var failureMessage = refinementService.TestAgainst(fullTypeName, constantValue);
+            var service = refinementService.Value;
+            if (service is null)
+            {
+                return;
+            }
+
+            var failureMessage = service.TestAgainst(refinedType, constantValue);
 
             if (failureMessage is null)
             {
