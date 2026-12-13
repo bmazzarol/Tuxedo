@@ -7,4 +7,6 @@
                      .Distinct(StringComparer.Ordinal) -%}
 {{ u }}
 {% end %}
+{% if model.Namespace is not null %}
 namespace {{model.Namespace}};
+{% end %}

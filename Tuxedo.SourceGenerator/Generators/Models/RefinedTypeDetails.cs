@@ -18,6 +18,25 @@ internal sealed record RefinedTypeDetails(
 {
     public string? RefinedTypeXmlSafeName => (RefinedType + GenericDetails?.Parameters).EscapeXml();
 
+    /// <summary>
+    /// The refined type as it must be written in generated code.
+    /// </summary>
+    /// <remarks>
+    /// A refinement in the global namespace has no namespace to qualify with,
+    /// and writing <c>&lt;global namespace&gt;.Type</c> is not valid C#.
+    /// </remarks>
+    public string QualifiedRefinedType =>
+        string.IsNullOrEmpty(Namespace) ? RefinedType! : $"{Namespace}.{RefinedType}";
+
+    /// <summary>
+    /// The name of the service method that tests this refined type.
+    /// </summary>
+    /// <remarks>
+    /// The name is qualified by the namespace, so two refined types that share
+    /// a simple name in different namespaces do not collide in the service.
+    /// </remarks>
+    public string ServiceMethodName => "TestAgainst" + QualifiedRefinedType.SanitizeName();
+
     public bool IsTuple =>
         RawType?.StartsWith("(", StringComparison.Ordinal) == true
         && RawType.EndsWith(")", StringComparison.Ordinal);

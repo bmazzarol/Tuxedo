@@ -6,7 +6,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Tuxedo;
 
-namespace <global namespace>;
+
 
 /// <summary>
 /// A refined string based on the Test.DateOnly refinement predicate which produces an alternative System.DateOnly value

@@ -43,7 +43,7 @@ namespace Tuxedo.Tests
         {
             return """
                 [Refinement("The widget must have a valid Id and Name", Name = nameof(ValidWidget))]
-                private static bool Predicate(Widget widget) =>
+                internal static bool Predicate(Widget widget) =>
                     widget.Id > 0 && !string.IsNullOrWhiteSpace(widget.Name);
                 """.VerifyRefinement();
         }

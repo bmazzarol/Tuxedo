@@ -56,7 +56,7 @@ public sealed class GuidStringTests
     {
         return """
             [Refinement("The value must be a valid GUID, but was '{value}'")]
-            private static bool Guid(string value, out Guid guid) => System.Guid.TryParse(value, out guid);
+            internal static bool Guid(string value, out Guid guid) => System.Guid.TryParse(value, out guid);
             """.VerifyRefinement();
     }
 }

@@ -17,22 +17,22 @@ internal static class RefinementService
 {
     private static string? TestAgainstTest1(object value)
     {
-        return value is bool rt && !<global namespace>.Test1.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        return value is bool rt && !Test1.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
     }
 
     private static string? TestAgainstTest2(object value)
     {
-        return !<global namespace>.Test2.TryParse(((int a, int b))value, out _, out var errorMessage) ? errorMessage : null;
+        return !Test2.TryParse(((int a, int b))value, out _, out var errorMessage) ? errorMessage : null;
     }
 
     private static string? TestAgainstTest3<T>(object value)
     {
-        return value is List<T> rt && !<global namespace>.Test3<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        return value is List<T> rt && !Test3<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
     }
 
     private static string? TestAgainstTest4<T>(object value) where T: struct
     {
-        return value is List<T> rt && !<global namespace>.Test4<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        return value is List<T> rt && !Test4<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
     }
 
 }

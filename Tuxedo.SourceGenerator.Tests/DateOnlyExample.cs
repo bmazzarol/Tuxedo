@@ -65,7 +65,7 @@ public class DateOnlyExample
     {
         return """
             [Refinement("The value must be a valid date, but was '{value}'")]
-            private static bool DateOnly(string value, out DateOnly dateOnly) =>
+            internal static bool DateOnly(string value, out DateOnly dateOnly) =>
                 System.DateOnly.TryParse(value, out dateOnly);
             """.VerifyRefinement();
     }

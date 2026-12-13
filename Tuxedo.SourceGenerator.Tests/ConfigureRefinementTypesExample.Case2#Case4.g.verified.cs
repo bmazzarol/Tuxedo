@@ -6,7 +6,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Tuxedo;
 
-namespace <global namespace>;
+
 
 /// <summary>
 /// A refined bool based on the Test.ExampleWithImplicitConversion refinement predicate

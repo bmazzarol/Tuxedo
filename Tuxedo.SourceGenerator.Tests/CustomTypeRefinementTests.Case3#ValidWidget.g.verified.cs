@@ -6,7 +6,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Tuxedo;
 
-namespace <global namespace>;
+
 
 /// <summary>
 /// A refined Widget based on the Test.Predicate refinement predicate

@@ -7,7 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Tuxedo;
 
-namespace <global namespace>;
+
 
 /// <summary>
 /// A refined T based on the default(Odd&lt;T&gt;).IsValid refinement predicate

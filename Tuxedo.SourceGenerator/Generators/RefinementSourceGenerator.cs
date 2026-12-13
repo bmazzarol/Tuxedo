@@ -1,5 +1,6 @@
 #pragma warning disable MA0051
 
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Text;
 using Firebreak;
@@ -30,7 +31,8 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
             "{0}",
             DiagnosticCategory,
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true
+            isEnabledByDefault: true,
+            helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX005.html"
         );
 
     /// <summary>
@@ -43,7 +45,8 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         "{0}",
         DiagnosticCategory,
         DiagnosticSeverity.Error,
-        isEnabledByDefault: true
+        isEnabledByDefault: true,
+        helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX006.html"
     );
 
     /// <summary>
@@ -55,7 +58,23 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         "The Tuxedo generator failed while generating {0}: {1}",
         DiagnosticCategory,
         DiagnosticSeverity.Error,
-        isEnabledByDefault: true
+        isEnabledByDefault: true,
+        helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX007.html"
+    );
+
+    /// <summary>
+    /// The predicate of a refinement cannot be reached from the refined type the
+    /// generator is about to write, so the generated code would not compile.
+    /// </summary>
+    private static readonly DiagnosticDescriptor UnreachablePredicate = new DiagnosticDescriptor(
+        "TUX008",
+        "Unreachable refinement predicate",
+        "{0} is decorated with [Refinement], but the refined type {1} cannot call the predicate "
+            + "because {2}",
+        DiagnosticCategory,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX008.html"
     );
 
     /// <inheritdoc />
@@ -153,7 +172,10 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
             );
         }
 
-        var ns = methodSymbol.ContainingNamespace.ToDisplayString();
+        var containingNamespace = methodSymbol.ContainingNamespace;
+        var ns = containingNamespace.IsGlobalNamespace
+            ? null
+            : containingNamespace.ToDisplayString();
 
         // is it returning a string or a bool?
         var returnType = methodDeclarationSyntax.ReturnType.ToString();
@@ -203,6 +225,23 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                     $"{methodSymbol.ToDisplayString()} is decorated with [Refinement], but "
                         + $"'{refinedType}' is not a valid name for a refined type",
                     methodDeclarationSyntax
+                )
+            );
+        }
+
+        // the predicate is called from inside the refined type, so a predicate the
+        // refined type cannot reach produces generated code that does not compile.
+        // Reporting it here points at the refinement instead of leaving the
+        // developer with a CS0122 in a generated file
+        var reachabilityProblem = PredicateReachabilityProblem(methodSymbol, refinedType, ns);
+        if (reachabilityProblem is not null)
+        {
+            throw new LocatedFailureException(
+                UnreachablePredicate.Fail(
+                    methodDeclarationSyntax,
+                    methodSymbol.ToDisplayString(),
+                    refinedType,
+                    reachabilityProblem
                 )
             );
         }
@@ -288,6 +327,72 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         return parameterType == null ? name : $"{name}{parameterType}";
     }
 
+    /// <summary>
+    /// Why the refined type cannot call its own predicate, or null when it can.
+    /// </summary>
+    /// <remarks>
+    /// A refined type is a new struct written at namespace level that calls the
+    /// predicate by name. When the predicate lives elsewhere and is private, is
+    /// an instance method, or sits inside a nested type, the generated code
+    /// cannot compile.
+    /// </remarks>
+    /// <param name="methodSymbol">The method behind the refinement.</param>
+    /// <param name="refinedType">The name the refined type would be given.</param>
+    /// <param name="ns">The namespace the refined type is written in.</param>
+    /// <returns>
+    /// A description of the problem, or null when the predicate is reachable.
+    /// </returns>
+    private static string? PredicateReachabilityProblem(
+        IMethodSymbol methodSymbol,
+        string refinedType,
+        string? ns
+    )
+    {
+        var containingType = methodSymbol.ContainingType;
+        if (containingType is null)
+        {
+            return null;
+        }
+
+        var qualifiedRefinedType = string.IsNullOrEmpty(ns) ? refinedType : $"{ns}.{refinedType}";
+
+        // the predicate sits inside the struct the generator is writing, so it
+        // is reachable however tight its accessibility is. the containing type
+        // name has no generic arguments, and neither does the refined type
+        if (
+            containingType.ContainingType is null
+            && string.Equals(containingType.Name, refinedType, StringComparison.Ordinal)
+        )
+        {
+            return null;
+        }
+
+        // refined types are written at namespace level, so a refinement declared
+        // inside a nested type produces a refined type that is not that nested
+        // type, and the predicate inside it is out of reach
+        if (containingType.ContainingType is not null)
+        {
+            return (
+                "the refinement is declared inside the nested type "
+                + $"{containingType.ToDisplayString()}, but refined types are written at "
+                + $"namespace level, so {qualifiedRefinedType} is a different type"
+            );
+        }
+
+        if (!methodSymbol.IsStatic)
+        {
+            return $"the predicate is an instance method of {containingType.ToDisplayString()}, "
+                + $"and {qualifiedRefinedType} is a different type";
+        }
+
+        if (methodSymbol.DeclaredAccessibility == Accessibility.Private)
+        {
+            return $"the predicate is private to {containingType.ToDisplayString()}";
+        }
+
+        return null;
+    }
+
     private static void GenerateRefinedTypes(
         SourceProductionContext context,
         ImmutableArray<Result<RefinedTypeDetails>> results
@@ -303,9 +408,36 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         // Roslyn rejects. The name is claimed first so the collision is reported
         // instead of crashing the generator.
         var hintNames = new HintNameRegistry();
+        var generated = new List<RefinedTypeDetails>();
 
         foreach (var details in partition.Values)
         {
+            // claim the name before rendering. The service below can only know
+            // about the refined types that were actually emitted, otherwise two
+            // refinements that collide produce two service methods with the same
+            // name and the consumer gets a CS0111 in a generated file
+            var hintName = $"{details.RefinedType}.g.cs";
+
+            // the same simple refined name in a different namespace is a
+            // different type, so qualify the name rather than calling it a clash
+            if (!hintNames.TryClaim(hintName))
+            {
+                hintName = $"{details.QualifiedRefinedType.SanitizeName()}.g.cs";
+
+                if (!hintNames.TryClaim(hintName))
+                {
+                    context.ReportDiagnostics(
+                        ImmutableArray.Create(
+                            FirebreakDescriptors.DuplicateHintName.Fail(
+                                details.PredicateDetails.MethodDeclaration,
+                                hintName
+                            )
+                        )
+                    );
+                    continue;
+                }
+            }
+
             var source = FirebreakPipeline.Capture(
                 () => RenderRefinedType(details),
                 details.PredicateDetails.MethodDeclaration,
@@ -313,22 +445,25 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 ImmutableArray.Create(details.RefinedType ?? "refined type")
             );
 
-            context.AddSourceOrReport(
-                hintNames,
-                $"{details.RefinedType}.g.cs",
-                source,
-                details.PredicateDetails.MethodDeclaration
-            );
+            context.AddSourceOrReport(hintName, source);
+
+            if (source.IsOk)
+            {
+                generated.Add(details);
+            }
         }
 
-        var service = FirebreakPipeline.Capture(
-            () => RenderRefinementService(partition.Values),
-            null,
-            GeneratorFailure,
-            ImmutableArray.Create("RefinementService")
-        );
+        if (generated.Count > 0)
+        {
+            var service = FirebreakPipeline.Capture(
+                () => RenderRefinementService(generated.ToImmutableArray()),
+                null,
+                GeneratorFailure,
+                ImmutableArray.Create("RefinementService")
+            );
 
-        context.AddSourceOrReport("RefinementService.g.cs", service);
+            context.AddSourceOrReport("RefinementService.g.cs", service);
+        }
     }
 
     private static string RenderRefinedType(RefinedTypeDetails refinedTypeDetails)
