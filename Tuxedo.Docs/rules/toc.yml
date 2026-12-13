@@ -7,3 +7,11 @@ items:
     href: TUX003.md
   - name: (TUX004) Missing Failure Message
     href: TUX004.md
+  - name: (TUX005) Unresolved refinement
+    href: TUX005.md
+  - name: (TUX006) Invalid refined type name
+    href: TUX006.md
+  - name: (TUX007) Generator failure
+    href: TUX007.md
+  - name: (TUX008) Unreachable refinement predicate
+    href: TUX008.md

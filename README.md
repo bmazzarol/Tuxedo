@@ -190,6 +190,7 @@ instead of failing the whole compilation:
 | `TUX005` | the method behind a `[Refinement]` attribute could not be resolved |
 | `TUX006` | the refined type name is not a name C# can compile |
 | `TUX007` | a stage of the generator threw |
+| `TUX008` | the refined type cannot reach its predicate |
 | `FB0002` | two refinements would generate the same file, so the second is skipped |
 
 Every refinement that can be built is still generated, so one bad predicate does
