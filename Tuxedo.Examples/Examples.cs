@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Tuxedo;
 
@@ -49,7 +50,7 @@ public readonly partial struct WidgetId
     {
         if (ValidWidgetIdRegex().IsMatch(value))
         {
-            digit = int.Parse(value[1..]);
+            digit = int.Parse(value[1..], CultureInfo.InvariantCulture);
             return true;
         }
 

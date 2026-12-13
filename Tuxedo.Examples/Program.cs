@@ -50,8 +50,11 @@ var widgetId = WidgetId.Parse("W123");
 string widgetString = widgetId;
 int widgetInt = widgetId;
 
-// or deconstructed
-(string? str, int i) = widgetId;
-
-Debug.Assert(widgetString == "W123");
+Debug.Assert(string.Equals(widgetString, "W123", StringComparison.Ordinal));
 Debug.Assert(widgetInt == 123);
+
+// or deconstructed
+(string? str, int number) = widgetId;
+
+Debug.Assert(string.Equals(str, "W123", StringComparison.Ordinal));
+Debug.Assert(number == 123);
