@@ -180,6 +180,21 @@ For constant value assignments to `Parse` and `TryParse` methods, the
 refinement is attempted at compile time. There are many edge cases and for
 the most part any time this analyser runs, it's a bonus.
 
+## What happens when a refinement cannot be built?
+
+The generator reports the problem against the method it could not make sense of
+instead of failing the whole compilation:
+
+| Rule | When it fires |
+| ---- | ------------- |
+| `TUX005` | the method behind a `[Refinement]` attribute could not be resolved |
+| `TUX006` | the refined type name is not a name C# can compile |
+| `TUX007` | a stage of the generator threw |
+| `FB0002` | two refinements would generate the same file, so the second is skipped |
+
+Every refinement that can be built is still generated, so one bad predicate does
+not take the rest of the refined types down with it.
+
 ## When should I not use this?
 
 Refined types are not designed to integrate with System.Text.Json or any

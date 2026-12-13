@@ -19,5 +19,23 @@
       OutputItemType="Analyzer"
       ReferenceOutputAssembly="true"
     />
+    <!--
+      Roslyn needs every assembly the generator depends on as an analyzer
+      reference, and the test host needs it in its output folder too, because the
+      driver is run in process. Firebreak is private to the generator, so it does
+      not arrive transitively.
+    -->
+    <ProjectReference
+      Include="..\..\Firebreak\src\Firebreak\Firebreak.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="true"
+      Condition="$(BuiltInMonoRepo) == 'true'"
+    />
+    <PackageReference
+      Include="Firebreak"
+      PrivateAssets="all"
+      IncludeAssets="runtime"
+      Condition="$(BuiltInMonoRepo) != 'true'"
+    />
   </ItemGroup>
 </Project>
