@@ -11,9 +11,10 @@
   </PropertyGroup>
   <!-- Project packages -->
   <ItemGroup>
-    <PackageVersion Include="Cutout" Version="1.0.0" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Cutout" Version="1.0.7" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Firebreak" Version="1.0.4" Condition="$(BuiltInMonoRepo) != 'true'" />
     <PackageVersion Include="Humanizer.Core" Version="2.14.1" />
-    <PackageVersion Include="Pasted" Version="1.0.0" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Pasted" Version="1.0.1" Condition="$(BuiltInMonoRepo) != 'true'" />
     <PackageVersion Include="Polyfill" Version="8.9.1" />
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.403" />
     <PackageVersion Include="Microsoft.Build.Tasks.Git" Version="10.0.403" />

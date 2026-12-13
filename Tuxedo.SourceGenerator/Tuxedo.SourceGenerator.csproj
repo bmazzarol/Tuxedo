@@ -21,6 +21,41 @@
       Visible="false"
     />
   </ItemGroup>
+  <!--
+    Roslyn loads the generator inside the compiler process, and the CLR can only
+    find assemblies that process has already loaded. A NuGet dependency is not
+    enough: every assembly the generator code touches has to travel in this
+    package's analyzer folder next to the generator itself. When it does not, the
+    generator fails to initialise (CS8784) and the refined types silently
+    disappear.
+  -->
+  <Target
+    Name="PackGeneratorDependencies"
+    AfterTargets="Compile"
+    Condition="'$(IsPackable)' == 'true'"
+  >
+    <ItemGroup>
+      <None
+        Include="@(Analyzer)"
+        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll'"
+        Pack="true"
+        PackagePath="analyzers/dotnet/cs"
+        Visible="false"
+      />
+    </ItemGroup>
+  </Target>
+  <!--
+    @(Analyzer) only exists after a compile, so packing without building would
+    ship a generator with no private dependency and leave consumers with CS8784.
+    A package that cannot run is worse than no package, so the pack is refused.
+  -->
+  <Target
+    Name="GuardGeneratorDependencies"
+    BeforeTargets="Pack"
+    Condition="'$(IsPackable)' == 'true' AND '@(Analyzer)' == ''"
+  >
+    <Error Text="Tuxedo packs the generator's private dependency, Firebreak.dll, from the analyzer references a compile produces. Run dotnet pack without --no-build." />
+  </Target>
   <ItemGroup>
     <None Include="..\jacket-icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
@@ -50,15 +85,24 @@
       Condition="$(BuiltInMonoRepo) == 'true'"
     />
     <!--
-      Cutout's generator runs on Firebreak. Inside the monorepo Cutout is a
-      project reference, so Firebreak.dll has to be handed to the compiler here
-      as well; the published Cutout package carries it in its own analyzer
-      folder instead.
+      Firebreak is the Result pipeline the generator runs on. It is a normal
+      library package when the repo is built on its own, and the submodule when it
+      is built inside bmazzarol/bmazzarol.
+
+      The reference is an analyzer reference as well as a compile reference, which
+      is how Firebreak.dll reaches the compiler process while the generator is
+      being built. PackGeneratorDependencies copies it into this package, so a
+      consumer never has to install Firebreak themselves.
     -->
+    <PackageReference
+      Include="Firebreak"
+      PrivateAssets="all"
+      Condition="$(BuiltInMonoRepo) != 'true'"
+    />
     <ProjectReference
       Include="..\..\Firebreak\src\Firebreak\Firebreak.csproj"
       OutputItemType="Analyzer"
-      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
       Condition="$(BuiltInMonoRepo) == 'true'"
     />
   </ItemGroup>

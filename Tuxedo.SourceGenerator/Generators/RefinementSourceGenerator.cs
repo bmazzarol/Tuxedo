@@ -2,10 +2,10 @@
 
 using System.Collections.Immutable;
 using System.Text;
+using Firebreak;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
 using Pasted;
 using SF = Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
@@ -17,23 +17,46 @@ namespace Tuxedo.SourceGenerator;
 [Generator]
 public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
 {
-    [ThreadStatic]
-    private static StringBuilder? _stringBuilder;
-    private static StringBuilder StringBuilder
-    {
-        get
-        {
-            if (_stringBuilder is null)
-            {
-                _stringBuilder = new StringBuilder();
-            }
-            else
-            {
-                _stringBuilder.Clear();
-            }
-            return _stringBuilder;
-        }
-    }
+    private const string DiagnosticCategory = "Tuxedo";
+
+    /// <summary>
+    /// A method decorated with <c>RefinementAttribute</c> could not be turned
+    /// into a refined type.
+    /// </summary>
+    private static readonly DiagnosticDescriptor RefinementResolutionFailure =
+        new DiagnosticDescriptor(
+            "TUX005",
+            "Refinement resolution error",
+            "{0}",
+            DiagnosticCategory,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true
+        );
+
+    /// <summary>
+    /// The refined type the generator would have written is not a name C# can
+    /// compile.
+    /// </summary>
+    private static readonly DiagnosticDescriptor InvalidRefinedTypeName = new DiagnosticDescriptor(
+        "TUX006",
+        "Invalid refined type name",
+        "{0}",
+        DiagnosticCategory,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
+
+    /// <summary>
+    /// A stage of the generator threw something it should not have.
+    /// </summary>
+    private static readonly DiagnosticDescriptor GeneratorFailure = new DiagnosticDescriptor(
+        "TUX007",
+        "Generator failure",
+        "The Tuxedo generator failed while generating {0}: {1}",
+        DiagnosticCategory,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -44,16 +67,28 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
             ctx.AddSource("RefinedTypeAttribute.g", EmbeddedFiles.RefinedTypeAttribute_Source);
         });
 
-        var refinedTypeDetailsProvider = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "Tuxedo.RefinementAttribute",
-            IsRefinementMethod,
-            BuildRefinedTypeDetails
-        );
+        // Every refinement is built inside a capture, so a method the generator
+        // cannot make sense of is reported against that method rather than
+        // surfacing as the generic AD0001 warning.
+        var refinements = context
+            .SyntaxProvider.ForAttributeWithMetadataName(
+                "Tuxedo.RefinementAttribute",
+                IsRefinementMethod,
+                (attributeContext, token) =>
+                    FirebreakPipeline.Capture(
+                        () => BuildRefinedTypeDetails(attributeContext, token),
+                        attributeContext.TargetNode,
+                        GeneratorFailure,
+                        ImmutableArray.Create(
+                            ((MethodDeclarationSyntax)attributeContext.TargetNode).Identifier.Text
+                        )
+                    )
+            )
+            .Collect();
 
-        context.RegisterSourceOutput(refinedTypeDetailsProvider, GenerateRefinedTypes);
         context.RegisterSourceOutput(
-            refinedTypeDetailsProvider.Collect(),
-            GenerateRefinementService
+            refinements,
+            (ctx, results) => GenerateRefinedTypes(ctx, results)
         );
     }
 
@@ -106,7 +141,18 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         var methodSymbol = ctx.SemanticModel.GetDeclaredSymbol(
             methodDeclarationSyntax,
             cancellationToken: token
-        )!;
+        );
+        if (methodSymbol is null)
+        {
+            throw new LocatedFailureException(
+                RefinementResolutionFailure.Fail(
+                    $"{methodDeclarationSyntax.Identifier.Text} is decorated with [Refinement], but the "
+                        + "method behind it could not be resolved",
+                    methodDeclarationSyntax
+                )
+            );
+        }
+
         var ns = methodSymbol.ContainingNamespace.ToDisplayString();
 
         // is it returning a string or a bool?
@@ -146,6 +192,21 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 ? null
                 : rawType.UppercaseFirst()?.RemoveNamespace().RemoveGenerics()
         );
+
+        // the refined type name becomes both a type in the generated file and
+        // the hint name of that file, so an unusable one is reported rather than
+        // handed to Roslyn to crash on
+        if (!IsValidTypeName(refinedType))
+        {
+            throw new LocatedFailureException(
+                InvalidRefinedTypeName.Fail(
+                    $"{methodSymbol.ToDisplayString()} is decorated with [Refinement], but "
+                        + $"'{refinedType}' is not a valid name for a refined type",
+                    methodDeclarationSyntax
+                )
+            );
+        }
+
         var predicate = isStatic
             ? $"{@class}.{name}"
             : $"default({refinedType}{genericDetails?.Parameters}).{name}";
@@ -229,34 +290,78 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
 
     private static void GenerateRefinedTypes(
         SourceProductionContext context,
-        RefinedTypeDetails refinedTypeDetails
+        ImmutableArray<Result<RefinedTypeDetails>> results
     )
     {
-        var stringBuilder = StringBuilder;
+        var partition = FirebreakPipeline.Partition(results);
+
+        // a refinement that could not be built is reported, the ones that could
+        // are still generated
+        context.ReportDiagnostics(partition);
+
+        // two refinements named the same thing would both claim one file, which
+        // Roslyn rejects. The name is claimed first so the collision is reported
+        // instead of crashing the generator.
+        var hintNames = new HintNameRegistry();
+
+        foreach (var details in partition.Values)
+        {
+            var source = FirebreakPipeline.Capture(
+                () => RenderRefinedType(details),
+                details.PredicateDetails.MethodDeclaration,
+                GeneratorFailure,
+                ImmutableArray.Create(details.RefinedType ?? "refined type")
+            );
+
+            context.AddSourceOrReport(
+                hintNames,
+                $"{details.RefinedType}.g.cs",
+                source,
+                details.PredicateDetails.MethodDeclaration
+            );
+        }
+
+        var service = FirebreakPipeline.Capture(
+            () => RenderRefinementService(partition.Values),
+            null,
+            GeneratorFailure,
+            ImmutableArray.Create("RefinementService")
+        );
+
+        context.AddSourceOrReport("RefinementService.g.cs", service);
+    }
+
+    private static string RenderRefinedType(RefinedTypeDetails refinedTypeDetails)
+    {
+        var builder = new StringBuilder();
         if (refinedTypeDetails.AlternativeType is not null)
         {
-            stringBuilder.WriteMultiRefinedType(refinedTypeDetails);
+            builder.WriteMultiRefinedType(refinedTypeDetails);
         }
         else
         {
-            stringBuilder.WriteSingleRefinedType(refinedTypeDetails);
+            builder.WriteSingleRefinedType(refinedTypeDetails);
         }
-        context.AddSource(
-            $"{refinedTypeDetails.RefinedType}.g.cs",
-            SourceText.From(stringBuilder.ToString(), Encoding.UTF8)
-        );
+
+        return builder.ToString();
     }
 
-    private static void GenerateRefinementService(
-        SourceProductionContext context,
-        ImmutableArray<RefinedTypeDetails> refinedTypeDetails
-    )
+    private static string RenderRefinementService(ImmutableArray<RefinedTypeDetails> details)
     {
-        var stringBuilder = StringBuilder;
-        stringBuilder.WriteRefinementService(refinedTypeDetails);
-        context.AddSource(
-            "RefinementService.g.cs",
-            SourceText.From(stringBuilder.ToString(), Encoding.UTF8)
-        );
+        var builder = new StringBuilder();
+        builder.WriteRefinementService(details);
+        return builder.ToString();
+    }
+
+    private static bool IsValidTypeName(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+
+        var parsed = SyntaxFactory.ParseTypeName(name);
+        return parsed is IdentifierNameSyntax identifier
+            && string.Equals(identifier.Identifier.Text, name, StringComparison.Ordinal);
     }
 }

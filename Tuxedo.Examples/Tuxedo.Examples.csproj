@@ -13,6 +13,24 @@
       OutputItemType="Analyzer"
       ReferenceOutputAssembly="false"
     />
+    <!--
+      Roslyn runs the generator inside the compiler process, so every assembly
+      the generator code touches has to be an analyzer reference of the project
+      being compiled. The generator's own references do not travel to the
+      consumer, so Firebreak is handed over here as well.
+    -->
+    <ProjectReference
+      Include="..\..\Firebreak\src\Firebreak\Firebreak.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      Condition="$(BuiltInMonoRepo) == 'true'"
+    />
+    <PackageReference
+      Include="Firebreak"
+      PrivateAssets="all"
+      IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive"
+      Condition="$(BuiltInMonoRepo) != 'true'"
+    />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
