@@ -37,7 +37,7 @@
     <ItemGroup>
       <None
         Include="@(Analyzer)"
-        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll'"
+        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll' Or '%(Filename)%(Extension)' == 'Cutout.dll' Or '%(Filename)%(Extension)' == 'Pasted.dll'"
         Pack="true"
         PackagePath="analyzers/dotnet/cs"
         Visible="false"
@@ -54,7 +54,7 @@
     BeforeTargets="Pack"
     Condition="'$(IsPackable)' == 'true' AND '@(Analyzer)' == ''"
   >
-    <Error Text="Tuxedo packs the generator's private dependency, Firebreak.dll, from the analyzer references a compile produces. Run dotnet pack without --no-build." />
+    <Error Text="Tuxedo packs the generator's private dependencies (Firebreak.dll, Cutout.dll, Pasted.dll) from the analyzer references a compile produces. Run dotnet pack without --no-build." />
   </Target>
   <ItemGroup>
     <None Include="..\jacket-icon.png" Pack="true" PackagePath="\" />
