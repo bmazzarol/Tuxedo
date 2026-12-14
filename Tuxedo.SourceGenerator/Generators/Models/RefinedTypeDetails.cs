@@ -1,7 +1,10 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Tuxedo.SourceGenerator;
+
+internal sealed record TupleElement(string Name, string Type);
 
 internal sealed record RefinedTypeDetails(
     string? Namespace,
@@ -40,4 +43,32 @@ internal sealed record RefinedTypeDetails(
     public bool IsTuple =>
         RawType?.StartsWith("(", StringComparison.Ordinal) == true
         && RawType.EndsWith(")", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The elements of a tuple raw type, in declaration order.
+    /// </summary>
+    public ImmutableArray<TupleElement> TupleElements =>
+        RawTypeSymbol is INamedTypeSymbol symbol && symbol.IsTupleType
+            ? symbol
+                .TupleElements.Select(element => new TupleElement(
+                    element.Name,
+                    element.Type.ToDisplayString()
+                ))
+                .ToImmutableArray()
+            : ImmutableArray<TupleElement>.Empty;
+
+    /// <summary>
+    /// The out parameters of the generated Deconstruct method for a tuple raw type.
+    /// </summary>
+    public string DeconstructParameters =>
+        string.Join(", ", TupleElements.Select(element => $"out {element.Type} {element.Name}"));
+
+    /// <summary>
+    /// The body of the generated Deconstruct method for a tuple raw type.
+    /// </summary>
+    public string DeconstructBody =>
+        string.Join(
+            "\n    ",
+            TupleElements.Select(element => $"{element.Name} = value.{element.Name};")
+        );
 }

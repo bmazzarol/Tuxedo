@@ -20,4 +20,15 @@
     {% call WriteEqualityMembers(model) %}
     
     {% call WriteFormattingMembers(model) %}
+{%- if model.IsTuple %}
+
+    /// <summary>
+    /// Deconstructs the {{ model.RefinedTypeXmlSafeName }} into the elements of the underlying tuple
+    /// </summary>
+    public void Deconstruct({{ model.DeconstructParameters }})
+    {
+        var value = Value;
+        {{ model.DeconstructBody }}
+    }
+{%- end %}
 }
