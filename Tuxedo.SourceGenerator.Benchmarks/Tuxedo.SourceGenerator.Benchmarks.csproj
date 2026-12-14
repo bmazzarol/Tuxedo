@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Common.Benchmark.props', '$(MSBuildThisFileDirectory'))" />
+  <PropertyGroup>
+    <AssemblyName>Tuxedo.SourceGenerator.Benchmarks</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="..\Tuxedo.SourceGenerator\Tuxedo.SourceGenerator.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+    />
+    <ProjectReference
+      Include="..\..\Firebreak\src\Firebreak\Firebreak.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      Condition="$(BuiltInMonoRepo) == 'true'"
+    />
+    <PackageReference
+      Include="Firebreak"
+      PrivateAssets="all"
+      IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive"
+      Condition="$(BuiltInMonoRepo) != 'true'"
+    />
+  </ItemGroup>
+</Project>
