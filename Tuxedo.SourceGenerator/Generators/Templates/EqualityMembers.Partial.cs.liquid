@@ -27,5 +27,5 @@ public static bool operator !=({{ resolvedType }} left, {{ resolvedType }} right
 /// <inheritdoc />
 public override int GetHashCode()
 {
-    return {% if hasAltValue %}HashCode.Combine(_value, _altValue){% else %}HashCode.Combine(_value){% end %};
+    return {{ model.HashExpression }};
 }

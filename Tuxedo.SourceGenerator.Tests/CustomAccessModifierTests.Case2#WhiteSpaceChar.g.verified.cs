@@ -106,7 +106,7 @@ internal readonly partial struct WhiteSpaceChar : IEquatable<WhiteSpaceChar>, IF
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(_value);
+        return _value?.GetHashCode() ?? 0;
     }
     
     /// <summary>

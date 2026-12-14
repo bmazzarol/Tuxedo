@@ -57,7 +57,7 @@ was set. That is the whole cost.
 | --- | ---: | ---: |
 | `int` | 4 bytes | 8 bytes |
 | `string` | 8 bytes | 8 bytes |
-| `string` parsed into a `Guid` | 8 bytes | 32 bytes |
+| `string` parsed into a `Guid` | 8 bytes | 24 bytes |
 | tuple refinement `(int, int)` | 8 bytes | 16 bytes |
 
 A refined `int` is the same size as an `int?`. A refined `string` is the same
@@ -66,7 +66,10 @@ The nullable field is what lets the generated type tell "not set" from a real
 value, and it is why `default PositiveInt` can be caught by the analyser.
 
 A refinement that produces an alternative value, such as parsing a string into a
-`Guid`, stores both the raw value and the parsed one, so it costs more.
+`Guid`, stores both the raw value and the parsed one. The alternative value is
+written by the constructor at the same time as the raw value, so it can never be
+set on its own. A value-type alternative is therefore stored in a plain field,
+which keeps that struct at 24 bytes rather than 32.
 
 Run it yourself with:
 
@@ -81,35 +84,60 @@ fast enough that you will not notice it in a normal program.
 
 | operation | raw `int` | refined `int` | cost |
 | --- | ---: | ---: | ---: |
-| compare 1000 values | 1.26 µs | 1.90 µs | 1.51x |
+| compare 1000 values | 1.24 µs | 1.91 µs | 1.54x |
 
 ## Hashing
 
-This is where refinements are genuinely more expensive, and it is worth
-understanding why.
+The generated `GetHashCode` hashes the backing field directly:
+
+```c#
+public override int GetHashCode()
+{
+    return _value?.GetHashCode() ?? 0;
+}
+```
+
+An alternative-value refinement xors the two field hashes together, and only
+null-checks a field that can actually be null.
 
 | operation | raw `int` | refined `int` | cost |
 | --- | ---: | ---: | ---: |
-| hash 1000 values | 564 ns | 3,766 ns | 6.68x |
-| add 1000 values to a `HashSet` | 15.02 µs | 37.15 µs | 2.47x |
+| hash 1000 values | 566 ns | 812 ns | 1.44x |
+| add 1000 values to a `HashSet` | 14.79 µs | 17.40 µs | 1.18x |
 
-The generated `GetHashCode` is `HashCode.Combine(_value)` over a nullable field.
-`HashCode.Combine` does real work even for a single argument, and the null check
-adds more.
+`HashCode.Combine` is what earlier versions of Tuxedo generated, and it is most
+of the overhead. Three structs that differ only in their `GetHashCode` and their
+backing field, each hashed 1000 times:
 
-The benchmark isolates the cause by hashing three structs that are identical
-except for how they hash:
+| `GetHashCode` | field | hash 1000 values | relative |
+| --- | --- | ---: | ---: |
+| `HashCode.Combine(_value)` | nullable | 3,743 ns | 1.00 |
+| `_value?.GetHashCode() ?? 0` | nullable | 815 ns | 0.22 |
+| `_value.GetHashCode()` | plain | 564 ns | 0.15 |
 
-| hashing strategy | hash 1000 values | relative |
-| --- | ---: | ---: |
-| `HashCode.Combine` over a nullable field (what Tuxedo generates) | 3,844 ns | 1.00 |
-| raw `GetHashCode` over a nullable field | 810 ns | 0.21 |
-| raw `GetHashCode` over a plain field | 564 ns | 0.15 |
+The refinement is not what costs. `HashCode.Combine` is. Hashing the field
+outright brings a refined struct back to within a null check of the raw value.
 
-The refinement is not what costs. `HashCode.Combine` is. Dropping the null check
-and hashing the field outright returns the refined struct to the speed of the raw
-value, so the penalty is a choice in the generated code, not an unavoidable part
-of refinement.
+The same comparison over a `string` refined into a `Guid`, which is where an
+alternative value is stored:
+
+| generated shape | hash 1000 values | add 1000 to a `HashSet` | allocated |
+| --- | ---: | ---: | ---: |
+| nullable field, `HashCode.Combine` | 41.89 µs | 85.70 µs | 160,232 B |
+| nullable field, xored hashes | 35.31 µs | 71.03 µs | 160,232 B |
+| plain field, xored hashes | 34.77 µs | 74.47 µs | 131,184 B |
+
+Copying 1000 of those values is where the plain field pays for itself: 2.73 µs
+and 24,024 B, against 3.98 µs and 32,024 B for a nullable alternative field.
+
+Hashing on the raw value does not cause collisions. A set of 1000 sequential
+ints, and a set of 1000 ints that are all multiples of 1024, insert in the same
+time either way:
+
+| values | `HashCode.Combine` | raw hash | relative |
+| --- | ---: | ---: | ---: |
+| 1, 2, 3 ... 1000 | 37.39 µs | 18.53 µs | 0.50 |
+| 1024, 2048, 3072 ... | 37.51 µs | 18.71 µs | 0.50 |
 
 If you hash refined values in a hot loop, pass a comparer that hashes the raw
 value:
@@ -126,8 +154,8 @@ public sealed class PositiveIntComparer : EqualityComparer<PositiveInt>
 var set = new HashSet<PositiveInt>(new PositiveIntComparer());
 ```
 
-Measured with that comparer, the same 1000 insertions take 18.08 µs instead of
-37.15 µs, which is 1.20x the raw set rather than 2.47x.
+Measured with that comparer, the same 1000 insertions take 16.95 µs instead of
+17.40 µs, which is 1.15x the raw set rather than 1.18x.
 
 ## Creating values
 
@@ -136,14 +164,14 @@ out is free.
 
 | way of getting a refined value | 1000 values | relative |
 | --- | ---: | ---: |
-| reading a plain `int` | 566 ns | 1.00 |
-| `Parse` | 837 ns | 1.48 |
-| implicit conversion | 840 ns | 1.48 |
-| `TryParse` | 1,258 ns | 2.22 |
+| reading a plain `int` | 565 ns | 1.00 |
+| `Parse` | 839 ns | 1.48 |
+| implicit conversion | 841 ns | 1.49 |
+| `TryParse` | 1,258 ns | 2.23 |
 
-`TryParse` is the outlier. It returns a `(bool, value?, message?)` tuple, so it
-allocates. In a loop that only needs to know whether a value is valid, use
-`TryParse` anyway - the cost is a fraction of a microsecond per thousand values.
+`TryParse` is the outlier. It writes two `out` parameters and checks the failure
+message, which costs a fraction of a microsecond per thousand values. In a loop
+that only needs to know whether a value is valid, use `TryParse` anyway.
 
 ## ToString
 
@@ -152,7 +180,7 @@ because the generated `ToString` just calls the raw `ToString`.
 
 | operation | raw `int` | refined `int` | cost |
 | --- | ---: | ---: | ---: |
-| format 1000 values | 8.28 µs | 9.35 µs | 1.13x |
+| format 1000 values | 8.28 µs | 8.60 µs | 1.04x |
 
 ## What this means in practice
 
@@ -165,9 +193,11 @@ analyser adds roughly 50 ms to a compilation, and that is Roslyn's cost for any
 analyser, not Tuxedo's. If your build is slow, check how many analysers the
 project carries before blaming this one.
 
-The other place to look is a `HashSet` or `Dictionary` keyed on refined values,
-where hashing dominates. If you have one with millions of entries, measure it
-with the benchmark project before you decide.
+The other place to look is a `HashSet` or `Dictionary` keyed on refined values.
+A refined `int` inserts 18% more slowly than an `int`. A refined `string` that
+also holds a parsed `Guid` inserts 74.47 µs per 1000 values, against 14.79 µs for
+a set of plain `int`s. If you have one with millions of entries, measure it with
+the benchmark project before you decide.
 
 ## Reproducing these numbers
 

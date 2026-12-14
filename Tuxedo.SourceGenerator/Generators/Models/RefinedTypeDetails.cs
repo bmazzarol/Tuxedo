@@ -64,6 +64,42 @@ internal sealed record RefinedTypeDetails(
         string.Join(", ", TupleElements.Select(element => $"out {element.Type} {element.Name}"));
 
     /// <summary>
+    /// Whether the alternative value can be stored in a plain field.
+    /// </summary>
+    /// <remarks>
+    /// The alternative value is only ever written by the constructor, at the
+    /// same time as the raw value, so a default refined type has a default
+    /// alternative value. A value type therefore does not need a nullable
+    /// field to tell "not set" from "set".
+    /// </remarks>
+    public bool AlternativeIsValueType =>
+        AlternativeTypeSymbol is INamedTypeSymbol symbol
+        && symbol.IsValueType
+        && !string.Equals(symbol.Name, "Nullable", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The GetHashCode body of the refined type.
+    /// </summary>
+    /// <remarks>
+    /// HashCode.Combine is expensive for two calls, and the fields are enough
+    /// to hash on their own. See the performance article for the measurements.
+    /// </remarks>
+    public string HashExpression
+    {
+        get
+        {
+            if (AlternativeTypeSymbol is null)
+            {
+                return "_value?.GetHashCode() ?? 0";
+            }
+
+            return AlternativeIsValueType
+                ? "(_value?.GetHashCode() ?? 0) ^ _altValue.GetHashCode()"
+                : "(_value?.GetHashCode() ?? 0) ^ (_altValue?.GetHashCode() ?? 0)";
+        }
+    }
+
+    /// <summary>
     /// The body of the generated Deconstruct method for a tuple raw type.
     /// </summary>
     public string DeconstructBody =>

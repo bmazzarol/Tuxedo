@@ -30,6 +30,9 @@ internal static class Program
         BenchmarkRunner.Run(typeof(HashingCostBenchmark), null, args);
         BenchmarkRunner.Run(typeof(ParseBenchmark), null, args);
         BenchmarkRunner.Run(typeof(ToStringBenchmark), null, args);
+        BenchmarkRunner.Run(typeof(OutputShapeBenchmark), null, args);
+        BenchmarkRunner.Run(typeof(StructShapeBenchmark), null, args);
+        BenchmarkRunner.Run(typeof(HashDistributionBenchmark), null, args);
     }
 
     private static void PrintSizes()

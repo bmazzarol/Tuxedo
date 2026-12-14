@@ -106,7 +106,7 @@ public readonly partial struct Case4 : IEquatable<Case4>
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(_value);
+        return _value?.GetHashCode() ?? 0;
     }
     
     /// <summary>

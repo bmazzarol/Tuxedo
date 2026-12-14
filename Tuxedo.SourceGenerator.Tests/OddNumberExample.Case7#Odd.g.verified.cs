@@ -107,7 +107,7 @@ public readonly partial struct Odd<T> : IEquatable<Odd<T>> where T : INumberBase
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(_value);
+        return _value?.GetHashCode() ?? 0;
     }
     
     /// <summary>

@@ -31,12 +31,12 @@ public readonly partial struct DateOnlyString : IEquatable<DateOnlyString>
         return @this.Value;
     }
 
-    private readonly System.DateOnly? _altValue;
+    private readonly System.DateOnly _altValue;
     
     /// <summary>
     /// The underlying System.DateOnly
     /// </summary>
-    public System.DateOnly AltValue => _altValue ?? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a DateOnlyString");
+    public System.DateOnly AltValue => _value is null ? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a DateOnlyString") : _altValue;
     
     /// <summary>
     /// Conversion from the DateOnlyString to a System.DateOnly
@@ -124,7 +124,7 @@ public readonly partial struct DateOnlyString : IEquatable<DateOnlyString>
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(_value, _altValue);
+        return (_value?.GetHashCode() ?? 0) ^ _altValue.GetHashCode();
     }
     
     /// <summary>

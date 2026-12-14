@@ -31,12 +31,12 @@ public readonly partial struct GuidString : IEquatable<GuidString>
         return @this.Value;
     }
 
-    private readonly System.Guid? _altValue;
+    private readonly System.Guid _altValue;
     
     /// <summary>
     /// The underlying System.Guid
     /// </summary>
-    public System.Guid AltValue => _altValue ?? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a GuidString");
+    public System.Guid AltValue => _value is null ? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a GuidString") : _altValue;
     
     /// <summary>
     /// Conversion from the GuidString to a System.Guid
@@ -124,7 +124,7 @@ public readonly partial struct GuidString : IEquatable<GuidString>
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(_value, _altValue);
+        return (_value?.GetHashCode() ?? 0) ^ _altValue.GetHashCode();
     }
     
     /// <summary>

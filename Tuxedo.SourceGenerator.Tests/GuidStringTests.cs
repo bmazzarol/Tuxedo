@@ -59,4 +59,25 @@ public sealed class GuidStringTests
             internal static bool Guid(string value, out Guid guid) => System.Guid.TryParse(value, out guid);
             """.VerifyRefinement();
     }
+
+    [Fact(DisplayName = "A refined type keeps its alternative value in a plain field")]
+    public static void Case4()
+    {
+        Assert.True(
+            GuidString.TryParse("6192C5ED-505C-4558-B87C-CA6E7D612B31", out var refined, out _)
+        );
+        Assert.True(
+            GuidString.TryParse("6192C5ED-505C-4558-B87C-CA6E7D612B31", out var other, out _)
+        );
+
+        Assert.Equal(refined, other);
+        Assert.Equal(refined.GetHashCode(), other.GetHashCode());
+        Assert.True(refined == other);
+
+        // The alternative value is only stored alongside the raw value, so a
+        // refined type that failed to parse has no alternative value to read.
+        Assert.False(GuidString.TryParse("not a guid", out var failed, out _));
+        Assert.Throws<InvalidOperationException>(() => failed.Value);
+        Assert.Throws<InvalidOperationException>(() => failed.AltValue);
+    }
 }

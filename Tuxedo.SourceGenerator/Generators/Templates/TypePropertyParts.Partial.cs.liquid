@@ -1,9 +1,11 @@
-private readonly {{ typeName }}? _{{ name.LowercaseFirst() }};
+{%- var backingField = name.LowercaseFirst() -%}
+{%- var fieldIsNullable = !string.Equals(name, "AltValue", StringComparison.Ordinal) || !model.AlternativeIsValueType -%}
+private readonly {{ typeName }}{% if fieldIsNullable %}?{% end %} _{{ backingField }};
 
 /// <summary>
 /// The underlying {{ typeName.EscapeXml() }}
 /// </summary>
-public {{ typeName }} {{ name }} => _{{ name.LowercaseFirst() }} ?? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a {{ model.RefinedType }}");
+public {{ typeName }} {{ name }} => {% if fieldIsNullable %}_{{ backingField }} ?? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a {{ model.RefinedType }}");{% else %}_value is null ? throw new InvalidOperationException("Do not use the default value, please use the Parse and TryParse methods to construct a {{ model.RefinedType }}") : _{{ backingField }};{% end %}
 {%- if addImplicitOperator %}
 
 /// <summary>

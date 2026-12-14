@@ -106,7 +106,7 @@ public readonly partial struct FalseBool : IEquatable<FalseBool>
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(_value);
+        return _value?.GetHashCode() ?? 0;
     }
     
     /// <summary>
