@@ -5,3 +5,5 @@ riderModule.iml
 /_ReSharper.Caches/
 .idea
 node_modules
+/BenchmarkDotNet.Artifacts/
+/_site/
