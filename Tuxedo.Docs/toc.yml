@@ -5,5 +5,7 @@ items:
     href: getting-started.md
   - name: Examples
     href: articles/
+  - name: Performance
+    href: articles/performance.md
   - name: Analyser Rules
     href: rules/

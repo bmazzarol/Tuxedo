@@ -51,3 +51,5 @@ need a guard. The check happens at the point the value enters the program.
 * [Dependent Types](articles/dependent-types.md) - predicates that depend on
   other refined types
 * [Singleton Types](articles/singleton-types.md) - types with one valid value
+* [Performance](articles/performance.md) - what a refinement costs in memory,
+  hashing and build time

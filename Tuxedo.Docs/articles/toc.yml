@@ -5,3 +5,5 @@ items:
     href: alternative-values.md
   - name: Dependent Types
     href: dependent-types.md
+  - name: Performance
+    href: performance.md
