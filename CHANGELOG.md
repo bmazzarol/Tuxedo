@@ -4,6 +4,11 @@ All notable changes to Tuxedo are recorded here. Each release is also published
 as a [GitHub release](https://github.com/bmazzarol/Tuxedo/releases) and pushed
 to [NuGet](https://www.nuget.org/packages/Tuxedo.SourceGenerator).
 
+## 1.0.2 - 15 December 2026
+
+* Standalone builds pin Firebreak 1.0.5, the release where a generator stage
+  failure is reported as a located diagnostic instead of `AD0001`.
+
 ## 1.0.1 - 15 December 2026
 
 * `RefinementAttribute` and `RefinedTypeAttribute` are no longer compiled into
