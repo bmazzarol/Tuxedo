@@ -21,11 +21,21 @@ internal static class RefinementService
 {%- foreach model in refinedTypeDetails %}
     private static string? {{ model.ServiceMethodName }}{{ model.GenericDetails?.Parameters }}(object value){% if model.GenericDetails?.Constraints is {} constraints %} {{constraints}}{% end %}
     {
+        try
+        {
 {%- if model.IsTuple %}
-        return !{{model.QualifiedRefinedType}}{{model.GenericDetails?.Parameters}}.TryParse(({{model.RawType}})value, out _, out var errorMessage) ? errorMessage : null;
+            return !{{model.QualifiedRefinedType}}{{model.GenericDetails?.Parameters}}.TryParse(({{model.RawType}})value, out _, out var errorMessage) ? errorMessage : null;
 {%- else %}
-        return value is {{model.RawType}} rt && !{{model.QualifiedRefinedType}}{{model.GenericDetails?.Parameters}}.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+            return value is {{model.RawType}} rt && !{{model.QualifiedRefinedType}}{{model.GenericDetails?.Parameters}}.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
 {%- end %}
+        }
+        catch (System.Exception exception)
+        {
+            // the predicate is being asked about a value the program is about to
+            // hand it, so a throw here is the failure the caller is heading for
+            return $"the refinement for {{model.QualifiedRefinedType}} threw "
+                + $"{exception.GetType().Name} for the value {value}: {exception.Message}";
+        }
     }
 {% end %}
 }

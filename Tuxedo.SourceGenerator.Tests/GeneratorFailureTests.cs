@@ -162,4 +162,70 @@ public sealed class GeneratorFailureTests
         Assert.NotNull(diagnostic);
         Assert.NotEqual(Location.None, diagnostic.Location);
     }
+
+    [Fact(DisplayName = "A method that cannot be a predicate is reported, not ignored")]
+    public void AnUnusableRefinementIsReported()
+    {
+        var (diagnostics, generated) = Run(
+            """
+            using Tuxedo;
+
+            internal static class Test
+            {
+                [Refinement("two raw values", Name = "PairCheck")]
+                internal static bool Pred1(int left, int right) => left == right;
+
+                [Refinement("nothing to refine", Name = "NoValue")]
+                internal static bool Pred2() => true;
+
+                [Refinement("a message is not a predicate", Name = "NotPredicate")]
+                internal static void Pred3(int value)
+                {
+                }
+            }
+            """
+        );
+
+        var problems = diagnostics.Where(d => Is("TUX005", d)).ToList();
+        Assert.Equal(3, problems.Count);
+
+        foreach (var problem in problems)
+        {
+            Assert.NotEqual(Location.None, problem.Location);
+        }
+
+        Assert.DoesNotContain(
+            generated,
+            text => text.Contains("struct PairCheck", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact(DisplayName = "An empty failure message falls back to a message the code can compile")]
+    public void AnEmptyFailureMessageFallsBack()
+    {
+        var (diagnostics, generated) = Run(
+            """
+            using Tuxedo;
+
+            internal static class Test
+            {
+                [Refinement("", Name = "PositiveInt")]
+                internal static bool Positive(int value) => value > 0;
+            }
+            """
+        );
+
+        Assert.DoesNotContain(diagnostics, d => Is("TUX005", d) || Is("TUX006", d));
+
+        var refinedType = generated.FirstOrDefault(text =>
+            text.Contains("struct PositiveInt", StringComparison.Ordinal)
+        );
+
+        Assert.NotNull(refinedType);
+        Assert.Contains(
+            "\"{value} is not a valid PositiveInt\"",
+            refinedType,
+            StringComparison.Ordinal
+        );
+    }
 }

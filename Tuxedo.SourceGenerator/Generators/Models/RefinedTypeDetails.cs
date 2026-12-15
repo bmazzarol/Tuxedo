@@ -64,6 +64,37 @@ internal sealed record RefinedTypeDetails(
         string.Join(", ", TupleElements.Select(element => $"out {element.Type} {element.Name}"));
 
     /// <summary>
+    /// The value assigned to the failure message when the refinement fails.
+    /// </summary>
+    /// <remarks>
+    /// A predicate that returns the message itself is passed straight through.
+    /// Otherwise the message from the attribute is interpolated with the value.
+    /// An attribute that gave no message still has to produce compilable code,
+    /// so a generic one is written instead of an empty interpolated string.
+    /// </remarks>
+    public string FailureMessageExpression
+    {
+        get
+        {
+            if (PredicateDetails.ReturnsFailureMessage)
+            {
+                return "fm";
+            }
+
+            var message = AttributeDetails.FailureMessage;
+            if (
+                string.IsNullOrWhiteSpace(message)
+                || string.Equals(message, "\"\"", StringComparison.Ordinal)
+            )
+            {
+                return "\"{value} is not a valid " + RefinedType + "\"";
+            }
+
+            return "$" + message;
+        }
+    }
+
+    /// <summary>
     /// Whether the alternative value can be stored in a plain field.
     /// </summary>
     /// <remarks>

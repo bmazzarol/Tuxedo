@@ -113,40 +113,58 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
 
     private static bool IsRefinementMethod(SyntaxNode s, CancellationToken cancellationToken)
     {
-        return s is MethodDeclarationSyntax mds
-            // the method is either static or within the struct we are refining
-            && IsStaticOrWithinGeneratedType(mds)
-            // and returns a bool or a string
-            && (
-                string.Equals(mds.ReturnType.ToString(), "bool", StringComparison.Ordinal)
-                || string.Equals(mds.ReturnType.ToString(), "string?", StringComparison.Ordinal)
-            )
-            // and has at least one parameter and no more than two
-            && mds.ParameterList.Parameters.Count is >= 1 and <= 2
-            // and if there are two parameters, the second is an out parameter
-            && (
-                mds.ParameterList.Parameters.Count == 1
-                || mds.ParameterList.Parameters[1]
-                    .Modifiers.Any(m => m.IsKind(SyntaxKind.OutKeyword))
-            );
+        // every method carrying the attribute is a candidate. A method the
+        // generator cannot turn into a refined type is reported below rather
+        // than silently dropped, so the developer does not have to guess why no
+        // refined type appeared
+        return s is MethodDeclarationSyntax;
     }
 
-    private static bool IsStaticOrWithinGeneratedType(MethodDeclarationSyntax mds)
+    /// <summary>
+    /// Why the decorated method cannot be a refinement predicate, or null when
+    /// it can.
+    /// </summary>
+    /// <remarks>
+    /// The generated <c>TryParse</c> calls the predicate with the raw value and,
+    /// for a predicate that supplies its own message, an out parameter. Anything
+    /// else has nowhere to go.
+    /// </remarks>
+    /// <param name="methodDeclaration">The decorated method.</param>
+    /// <returns>
+    /// A description of the problem, or null when the shape is a refinement.
+    /// </returns>
+    private static string? RefinementShapeProblem(MethodDeclarationSyntax methodDeclaration)
     {
-        var attributeParts = new RefinementAttributeParts(mds);
-        return
-            // either the method is static
-            mds.Modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword))
-            // or the method is within the struct we are refining
-            || mds.Ancestors()
-                .OfType<StructDeclarationSyntax>()
-                .Any(tds =>
-                    string.Equals(
-                        tds.Identifier.Text,
-                        attributeParts.Name,
-                        StringComparison.Ordinal
-                    )
-                );
+        var returnType = methodDeclaration.ReturnType.ToString();
+        if (
+            !string.Equals(returnType, "bool", StringComparison.Ordinal)
+            && !string.Equals(returnType, "string?", StringComparison.Ordinal)
+        )
+        {
+            return $"it returns {returnType}, and a refinement predicate returns bool or string?";
+        }
+
+        var parameters = methodDeclaration.ParameterList.Parameters;
+        if (parameters.Count == 0)
+        {
+            return "it takes no parameters, and a refinement predicate takes the value to refine";
+        }
+
+        if (parameters.Count > 2)
+        {
+            return $"it takes {parameters.Count} parameters, and a refinement predicate takes at most two";
+        }
+
+        if (
+            parameters.Count == 2
+            && !parameters[1].Modifiers.Any(m => m.IsKind(SyntaxKind.OutKeyword))
+        )
+        {
+            return "its second parameter is not an out parameter, and a refinement predicate either "
+                + "takes the value alone or the value and an out alternative";
+        }
+
+        return null;
     }
 
     private static RefinedTypeDetails BuildRefinedTypeDetails(
@@ -155,6 +173,18 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
     )
     {
         var methodDeclarationSyntax = (MethodDeclarationSyntax)ctx.TargetNode;
+
+        var shapeProblem = RefinementShapeProblem(methodDeclarationSyntax);
+        if (shapeProblem is not null)
+        {
+            throw new LocatedFailureException(
+                RefinementResolutionFailure.Fail(
+                    $"{methodDeclarationSyntax.Identifier.Text} is decorated with [Refinement], but "
+                        + shapeProblem,
+                    methodDeclarationSyntax
+                )
+            );
+        }
 
         // get the namespace
         var methodSymbol = ctx.SemanticModel.GetDeclaredSymbol(

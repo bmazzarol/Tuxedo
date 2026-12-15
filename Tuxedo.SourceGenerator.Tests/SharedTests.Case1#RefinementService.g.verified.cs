@@ -17,22 +17,62 @@ internal static class RefinementService
 {
     private static string? TestAgainstTest1(object value)
     {
-        return value is bool rt && !Test1.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        try
+        {
+            return value is bool rt && !Test1.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        }
+        catch (System.Exception exception)
+        {
+            // the predicate is being asked about a value the program is about to
+            // hand it, so a throw here is the failure the caller is heading for
+            return $"the refinement for Test1 threw "
+                + $"{exception.GetType().Name} for the value {value}: {exception.Message}";
+        }
     }
 
     private static string? TestAgainstTest2(object value)
     {
-        return !Test2.TryParse(((int a, int b))value, out _, out var errorMessage) ? errorMessage : null;
+        try
+        {
+            return !Test2.TryParse(((int a, int b))value, out _, out var errorMessage) ? errorMessage : null;
+        }
+        catch (System.Exception exception)
+        {
+            // the predicate is being asked about a value the program is about to
+            // hand it, so a throw here is the failure the caller is heading for
+            return $"the refinement for Test2 threw "
+                + $"{exception.GetType().Name} for the value {value}: {exception.Message}";
+        }
     }
 
     private static string? TestAgainstTest3<T>(object value)
     {
-        return value is List<T> rt && !Test3<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        try
+        {
+            return value is List<T> rt && !Test3<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        }
+        catch (System.Exception exception)
+        {
+            // the predicate is being asked about a value the program is about to
+            // hand it, so a throw here is the failure the caller is heading for
+            return $"the refinement for Test3 threw "
+                + $"{exception.GetType().Name} for the value {value}: {exception.Message}";
+        }
     }
 
     private static string? TestAgainstTest4<T>(object value) where T: struct
     {
-        return value is List<T> rt && !Test4<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        try
+        {
+            return value is List<T> rt && !Test4<T>.TryParse(rt, out _, out var errorMessage) ? errorMessage : null;
+        }
+        catch (System.Exception exception)
+        {
+            // the predicate is being asked about a value the program is about to
+            // hand it, so a throw here is the failure the caller is heading for
+            return $"the refinement for Test4 threw "
+                + $"{exception.GetType().Name} for the value {value}: {exception.Message}";
+        }
     }
 
 }

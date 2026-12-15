@@ -14,14 +14,7 @@ internal sealed record RefinementAttributeParts
     {
         var arguments = methodDeclaration
             .AttributeLists.SelectMany(list => list.Attributes)
-            .Single(attribute =>
-                string.Equals(attribute.Name.ToString(), "Refinement", StringComparison.Ordinal)
-                || string.Equals(
-                    attribute.Name.ToString(),
-                    "Tuxedo.Refinement",
-                    StringComparison.Ordinal
-                )
-            )
+            .Single(attribute => IsRefinementAttribute(attribute.Name.ToString()))
             .ArgumentList!.Arguments;
 
         var nameToArgs = arguments
@@ -43,6 +36,12 @@ internal sealed record RefinementAttributeParts
         IsInternal = IsEnabled(nameof(IsInternal), nameToArgs);
         HasImplicitConversionFromRaw = IsEnabled(nameof(HasImplicitConversionFromRaw), nameToArgs);
     }
+
+    private static bool IsRefinementAttribute(string name) =>
+        string.Equals(name, "Refinement", StringComparison.Ordinal)
+        || string.Equals(name, "Tuxedo.Refinement", StringComparison.Ordinal)
+        || string.Equals(name, "RefinementAttribute", StringComparison.Ordinal)
+        || string.Equals(name, "Tuxedo.RefinementAttribute", StringComparison.Ordinal);
 
     private static bool IsEnabled(string value, Dictionary<string?, string> nameToArgs) =>
         nameToArgs.TryGetValue(value, out var v)

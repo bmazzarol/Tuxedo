@@ -300,4 +300,145 @@ public sealed class RefinedTypeCompilationTests
         var messages = await AnalyserMessages(compilation, "TUX003");
         Assert.NotEmpty(messages);
     }
+
+    [Fact(DisplayName = "The analyser reports an invalid enum member constant")]
+    public async Task Case8()
+    {
+        var generated = Compile(
+            """
+            using System;
+            using Tuxedo;
+
+            public enum Status
+            {
+                Active,
+                Inactive,
+            }
+
+            public static class EnumChecks
+            {
+                [Refinement("The status must be active, but was '{value}'")]
+                public static bool IsActive(Status value) => value == Status.Active;
+            }
+
+            public class UseIt
+            {
+                public static void Method()
+                {
+                    var refined = IsActiveStatus.Parse(Status.Inactive);
+                    var alsoRefined = IsActiveStatus.Parse(Status.Active);
+                }
+            }
+            """
+        );
+
+        Assert.Empty(Errors(generated));
+
+        var messages = await AnalyserMessages(generated, "TUX003");
+        Assert.Single(messages);
+        Assert.Equal("The status must be active, but was 'Inactive'", messages[0]);
+    }
+
+    [Fact(DisplayName = "The analyser reports an invalid tuple literal")]
+    public async Task Case9()
+    {
+        var generated = Compile(
+            """
+            using System;
+            using Tuxedo;
+
+            public static class RangeChecks
+            {
+                [Refinement("The start must be less than the end, but was {value}", Name = "ValidRange")]
+                public static bool IsValid((int Start, int End) value) => value.Start < value.End;
+            }
+
+            public class UseIt
+            {
+                public static void Method(int[] args)
+                {
+                    var bad = ValidRange.Parse((5, 1));
+                    var good = ValidRange.Parse((1, 5));
+                    var notKnownAtCompileTime = ValidRange.Parse((args[0], args[1]));
+                }
+            }
+            """
+        );
+
+        Assert.Empty(Errors(generated));
+
+        var messages = await AnalyserMessages(generated, "TUX003");
+        Assert.Single(messages);
+        Assert.Equal("The start must be less than the end, but was (5, 1)", messages[0]);
+    }
+
+    [Fact(DisplayName = "The analyser reports string.Empty as an empty string")]
+    public async Task Case10()
+    {
+        var generated = Compile(
+            """
+            using System;
+            using Tuxedo;
+
+            public static class StringChecks
+            {
+                [Refinement("The string must not be empty, but was '{value}'")]
+                public static bool NotEmpty(string value) => value.Length != 0;
+            }
+
+            public class UseIt
+            {
+                public static void Method()
+                {
+                    var refined = NotEmptyString.Parse(string.Empty);
+                }
+            }
+            """
+        );
+
+        Assert.Empty(Errors(generated));
+
+        var messages = await AnalyserMessages(generated, "TUX003");
+        Assert.Single(messages);
+        Assert.Equal("The string must not be empty, but was ''", messages[0]);
+    }
+
+    [Fact(DisplayName = "The analyser reports a constant that makes the predicate throw")]
+    public async Task Case11()
+    {
+        var generated = Compile(
+            """
+            using System;
+            using Tuxedo;
+
+            public static class NumberChecks
+            {
+                [Refinement("The number must be positive, but was {value}")]
+                public static bool Positive(int value)
+                {
+                    if (value < 0)
+                    {
+                        throw new InvalidOperationException("negative numbers are not handled");
+                    }
+
+                    return value > 0;
+                }
+            }
+
+            public class UseIt
+            {
+                public static void Method()
+                {
+                    var refined = PositiveInt.Parse(-3);
+                }
+            }
+            """
+        );
+
+        Assert.Empty(Errors(generated));
+
+        var messages = await AnalyserMessages(generated, "TUX003");
+        Assert.Single(messages);
+        Assert.Contains("threw InvalidOperationException", messages[0], StringComparison.Ordinal);
+    }
 }

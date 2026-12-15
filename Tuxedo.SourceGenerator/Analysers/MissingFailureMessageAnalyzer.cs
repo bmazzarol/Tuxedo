@@ -59,13 +59,20 @@ public sealed class MissingFailureMessageAnalyzer : DiagnosticAnalyzer
         // Check if the Refinement attribute has a string passed to the constructor
         // or if the method It's applied to returns a string?
         // or if the FailureMessage property is set
-        var hasStringConstructor = ctx
-            .Node.DescendantNodes()
-            .OfType<AttributeArgumentSyntax>()
-            .Any(arg =>
-                arg.Expression is LiteralExpressionSyntax literal
-                && literal.IsKind(SyntaxKind.StringLiteralExpression)
-            );
+        var arguments = ctx.Node.DescendantNodes().OfType<AttributeArgumentSyntax>().ToList();
+
+        var hasFailureMessageConstructor = arguments.Any(arg =>
+            arg.Expression is LiteralExpressionSyntax literal
+            && literal.IsKind(SyntaxKind.StringLiteralExpression)
+            && (
+                arg.NameEquals is null
+                || string.Equals(
+                    arg.NameEquals.Name.Identifier.Text,
+                    "FailureMessage",
+                    StringComparison.Ordinal
+                )
+            )
+        );
 
         var hasStringReturn = ctx
             .Node.Ancestors()
@@ -95,7 +102,7 @@ public sealed class MissingFailureMessageAnalyzer : DiagnosticAnalyzer
                 )
             );
 
-        if (hasStringConstructor || hasStringReturn || hasFailureMessage)
+        if (hasFailureMessageConstructor || hasStringReturn || hasFailureMessage)
         {
             return;
         }

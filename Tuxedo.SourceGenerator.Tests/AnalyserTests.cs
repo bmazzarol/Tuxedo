@@ -238,4 +238,55 @@ public sealed class AnalyserTests
         };
         return context.RunAsync();
     }
+
+    [Fact(DisplayName = "A Refinement attribute that only names the refined type has no message")]
+    public Task Case5()
+    {
+        var context = new CSharpAnalyzerTest<MissingFailureMessageAnalyzer, DefaultVerifier>
+        {
+            ReferenceAssemblies = References.Net8AndOurs.Value,
+            TestCode = """
+                using System;
+
+                namespace Tuxedo;
+
+                [AttributeUsage(AttributeTargets.Method)]
+                internal sealed class RefinementAttribute : Attribute
+                {
+                    public string FailureMessage { get; set; }
+
+                    public string Name { get; set; }
+
+                    public bool HasImplicitConversionFromRaw { get; set; }
+
+                    public RefinementAttribute(string failureMessage) => FailureMessage = failureMessage;
+
+                    public RefinementAttribute() {}
+                }
+
+                internal static class Test
+                {
+                    // a name is not a message
+                    [[|Refinement(Name = "PositiveInt")|]]
+                    public static bool TestMethod(int value) => value > 0;
+
+                    // the message is there, with or without the name
+                    [Refinement(FailureMessage = "must be positive", Name = "PositiveInt2")]
+                    public static bool TestMethod2(int value) => value > 0;
+
+                    [Refinement("must be positive", Name = "PositiveInt3")]
+                    public static bool TestMethod3(int value) => value > 0;
+                }
+                """,
+            DiagnosticVerifier = (diagnostic, _, _) =>
+            {
+                Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+                Assert.Equal(
+                    "FailureMessage must be set on the Refinement attribute, or the method must return a string?",
+                    diagnostic.GetMessage()
+                );
+            },
+        };
+        return context.RunAsync();
+    }
 }

@@ -20,6 +20,6 @@ public static bool TryParse({{ model.RawType }} value, out {{ resolvedType }} re
     }
     
     refined = default;
-    failureMessage = {{ (model.PredicateDetails.ReturnsFailureMessage ? "fm" : $"${model.AttributeDetails.FailureMessage}") }};
+    failureMessage = {{ model.FailureMessageExpression }};
     return false;
 }
