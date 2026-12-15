@@ -142,4 +142,12 @@
     <AdditionalFiles Include="**/*.cs.liquid" />
     <AdditionalFiles Include="**/*.Source.cs" />
   </ItemGroup>
+  <!--
+    the attributes are emitted into the consumer's compilation, so compiling them
+    into this assembly too gives every referencing project two copies of the same
+    type and a CS0436 warning
+  -->
+  <ItemGroup>
+    <Compile Remove="**/*.Source.cs" />
+  </ItemGroup>
 </Project>
