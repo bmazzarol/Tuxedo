@@ -4,7 +4,7 @@ All notable changes to Tuxedo are recorded here. Each release is also published
 as a [GitHub release](https://github.com/bmazzarol/Tuxedo/releases) and pushed
 to [NuGet](https://www.nuget.org/packages/Tuxedo.SourceGenerator).
 
-## 1.0.0 - unreleased
+## 1.0.0 - 15 December 2026
 
 The generator and the analyser are feature complete. Everything below is what
 changed on the way to 1.0.0 from the last published prerelease.
