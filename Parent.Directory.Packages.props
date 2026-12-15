@@ -12,7 +12,7 @@
   <!-- Project packages -->
   <ItemGroup>
     <PackageVersion Include="Cutout" Version="1.0.7" Condition="$(BuiltInMonoRepo) != 'true'" />
-    <PackageVersion Include="Firebreak" Version="1.0.4" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Firebreak" Version="1.0.5" Condition="$(BuiltInMonoRepo) != 'true'" />
     <PackageVersion Include="Humanizer.Core" Version="2.14.1" />
     <PackageVersion Include="Pasted" Version="1.0.1" Condition="$(BuiltInMonoRepo) != 'true'" />
     <PackageVersion Include="Polyfill" Version="8.9.1" />
