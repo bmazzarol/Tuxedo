@@ -4,6 +4,13 @@ All notable changes to Tuxedo are recorded here. Each release is also published
 as a [GitHub release](https://github.com/bmazzarol/Tuxedo/releases) and pushed
 to [NuGet](https://www.nuget.org/packages/Tuxedo.SourceGenerator).
 
+## 1.0.1 - 15 December 2026
+
+* `RefinementAttribute` and `RefinedTypeAttribute` are no longer compiled into
+  `Tuxedo.SourceGenerator.dll`. The generator emits them into the compilation
+  that uses them, so shipping them in the library as well gave every referencing
+  project two copies of the same type and a `CS0436` warning.
+
 ## 1.0.0 - 15 December 2026
 
 The generator and the analyser are feature complete. Everything below is what
