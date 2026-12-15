@@ -24,10 +24,13 @@
   <!--
     Roslyn loads the generator inside the compiler process, and the CLR can only
     find assemblies that process has already loaded. A NuGet dependency is not
-    enough: every assembly the generator code touches has to travel in this
-    package's analyzer folder next to the generator itself. When it does not, the
-    generator fails to initialise (CS8784) and the refined types silently
-    disappear.
+    enough for every assembly: the ones that cannot be restored by the consumer
+    have to travel in this package's analyzer folder next to the generator
+    itself. When they do not, the generator fails to initialise (CS8784) and the
+    refined types silently disappear.
+
+    Assemblies that do carry a generator travel the other way, as ordinary
+    package dependencies, so the consumer restores them exactly once.
   -->
   <Target
     Name="PackGeneratorDependencies"
@@ -37,10 +40,21 @@
     <PropertyGroup>
       <GeneratorDependencyFolder>$(IntermediateOutputPath)generator-dependencies</GeneratorDependencyFolder>
     </PropertyGroup>
+    <!--
+      Only Firebreak.dll is staged here. Firebreak carries no generator, so a
+      second copy of it in the compiler process is inert.
+
+      Cutout.dll and Pasted.dll are not staged: they are generators. A package
+      that ships its own copy of them, next to the copy the consumer gets from
+      the Cutout and Pasted packages, runs those generators twice in one
+      compilation. Roslyn does not dedupe generators by assembly, only by path,
+      so every emitted attribute and helper is defined twice and the consumer
+      gets CS0101, CS0111 and CS0579 before their code is compiled.
+    -->
     <ItemGroup>
       <GeneratorDependencyDll
         Include="@(Analyzer)"
-        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll' Or '%(Filename)%(Extension)' == 'Cutout.dll' Or '%(Filename)%(Extension)' == 'Pasted.dll'"
+        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll'"
       />
       <!--
         @(Analyzer) can hold the same file name more than once: Cutout and Pasted
@@ -52,9 +66,18 @@
       -->
       <GeneratorDependencyBoundDll
         Include="@(ReferencePath)"
-        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll' Or '%(Filename)%(Extension)' == 'Cutout.dll' Or '%(Filename)%(Extension)' == 'Pasted.dll'"
+        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll'"
       />
     </ItemGroup>
+    <!--
+      A previous pack can leave dlls in the staging folder. They would ride into
+      the package even though nothing stages them any more, so the folder is
+      emptied before the copies run.
+    -->
+    <ItemGroup>
+      <StaleGeneratorDependencyDll Include="$(GeneratorDependencyFolder)/*.dll" />
+    </ItemGroup>
+    <Delete Files="@(StaleGeneratorDependencyDll)" />
     <MakeDir Directories="$(GeneratorDependencyFolder)" />
     <Copy
       SourceFiles="@(GeneratorDependencyDll)"
@@ -85,7 +108,7 @@
     BeforeTargets="Pack"
     Condition="'$(IsPackable)' == 'true' AND '@(Analyzer)' == ''"
   >
-    <Error Text="Tuxedo packs the generator's private dependencies (Firebreak.dll, Cutout.dll, Pasted.dll) from the analyzer references a compile produces. Run dotnet pack without --no-build." />
+    <Error Text="Tuxedo packs the generator's private dependency, Firebreak.dll, from the analyzer references a compile produces. Run dotnet pack without --no-build." />
   </Target>
   <ItemGroup>
     <None Include="..\jacket-icon.png" Pack="true" PackagePath="\" />
@@ -95,20 +118,19 @@
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Pasted" Condition="$(BuiltInMonoRepo) != 'true'">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <!--
+      Pasted and Cutout are ordinary dependencies, not private ones. The
+      consumer restores them once, so their generators run once, and the CLR can
+      still find them when the Tuxedo generator is loaded.
+    -->
+    <PackageReference Include="Pasted" Condition="$(BuiltInMonoRepo) != 'true'" />
     <ProjectReference
       Include="..\..\Pasted\Pasted\Pasted.csproj"
       OutputItemType="Analyzer"
       ReferenceOutputAssembly="false"
       Condition="$(BuiltInMonoRepo) == 'true'"
     />
-    <PackageReference Include="Cutout" Condition="$(BuiltInMonoRepo) != 'true'">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="Cutout" Condition="$(BuiltInMonoRepo) != 'true'" />
     <ProjectReference
       Include="..\..\Cutout\Cutout\Cutout.csproj"
       OutputItemType="Analyzer"

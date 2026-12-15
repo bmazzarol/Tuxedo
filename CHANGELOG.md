@@ -4,6 +4,17 @@ All notable changes to Tuxedo are recorded here. Each release is also published
 as a [GitHub release](https://github.com/bmazzarol/Tuxedo/releases) and pushed
 to [NuGet](https://www.nuget.org/packages/Tuxedo.SourceGenerator).
 
+## 1.0.3 - 15 December 2026
+
+* Cutout and Pasted are now ordinary package dependencies instead of copies
+  staged into the analyzer folder. A project that used Tuxedo together with
+  Cutout, or with Pasted, ran those generators twice in one compilation and
+  stopped with duplicate `TemplateAttribute`, `FileTemplateAttribute` and
+  `RenderUtilities` definitions before any of its own code was compiled.
+* The staging folder for the private generator dependency is emptied before
+  each pack, so a stale copy from an earlier build cannot ride into the
+  package.
+
 ## 1.0.2 - 15 December 2026
 
 * Standalone builds pin Firebreak 1.0.5, the release where a generator stage
