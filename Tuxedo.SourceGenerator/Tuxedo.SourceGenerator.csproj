@@ -34,10 +34,41 @@
     AfterTargets="Compile"
     Condition="'$(IsPackable)' == 'true'"
   >
+    <PropertyGroup>
+      <GeneratorDependencyFolder>$(IntermediateOutputPath)generator-dependencies</GeneratorDependencyFolder>
+    </PropertyGroup>
     <ItemGroup>
-      <None
+      <GeneratorDependencyDll
         Include="@(Analyzer)"
         Condition="'%(Filename)%(Extension)' == 'Firebreak.dll' Or '%(Filename)%(Extension)' == 'Cutout.dll' Or '%(Filename)%(Extension)' == 'Pasted.dll'"
+      />
+      <!--
+        @(Analyzer) can hold the same file name more than once: Cutout and Pasted
+        each bundle their own copy of Firebreak.dll. Two items landing on
+        analyzers/dotnet/cs/Firebreak.dll makes NuGet refuse the package with
+        NU5118, and whichever copy happens to arrive first is the one consumers
+        run. @(ReferencePath) is the assembly the generator was actually bound
+        against, so it is staged last and wins the name.
+      -->
+      <GeneratorDependencyBoundDll
+        Include="@(ReferencePath)"
+        Condition="'%(Filename)%(Extension)' == 'Firebreak.dll' Or '%(Filename)%(Extension)' == 'Cutout.dll' Or '%(Filename)%(Extension)' == 'Pasted.dll'"
+      />
+    </ItemGroup>
+    <MakeDir Directories="$(GeneratorDependencyFolder)" />
+    <Copy
+      SourceFiles="@(GeneratorDependencyDll)"
+      DestinationFolder="$(GeneratorDependencyFolder)"
+      SkipUnchangedFiles="false"
+    />
+    <Copy
+      SourceFiles="@(GeneratorDependencyBoundDll)"
+      DestinationFolder="$(GeneratorDependencyFolder)"
+      SkipUnchangedFiles="false"
+    />
+    <ItemGroup>
+      <None
+        Include="$(GeneratorDependencyFolder)/*.dll"
         Pack="true"
         PackagePath="analyzers/dotnet/cs"
         Visible="false"
