@@ -20,6 +20,20 @@ changed on the way to 1.0.0 from the last published prerelease.
   * `TUX005` - the method behind a `[Refinement]` attribute could not be read
   * `TUX006` - the refined type name is not a valid C# identifier
   * `TUX007` - a generator stage threw
+* `TUX003` sees the values Roslyn does not report as constants: an enum member
+  is boxed back into its enum, a tuple literal is rebuilt from its element
+  constants, and `string.Empty` is treated as a literal.
+* `TUX003` runs the predicates of refined types that come from a referenced
+  assembly, so a project consuming a refined library is checked against that
+  library's refinements.
+* A predicate that throws for a compile time known value is reported as a
+  refinement failure, with the exception type and message, instead of crashing
+  the analyser.
+* A refinement with no failure message generates `"{value} is not a valid
+  <RefinedType>"` rather than an empty message.
+* Malformed refinement predicates are reported with `TUX005` rather than being
+  skipped: no parameters, more than two parameters, a second parameter that is
+  not `out`, or a `void` return.
 * Duplicate refined type names are skipped with `FB0002` rather than failing
   the compilation with `CS8785`.
 * A performance article covering compile time, struct size and hashing cost,
