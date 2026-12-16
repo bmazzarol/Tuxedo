@@ -189,4 +189,80 @@ public sealed class CrossAssemblyTests
             File.Delete(libraryPath);
         }
     }
+
+    [Fact(
+        DisplayName = "A refined type from another assembly is checked when the compilation has its own service"
+    )]
+    public async Task Case3()
+    {
+        var libraryPath = EmitToTempFile(
+            Library(
+                """
+                using System;
+                using Tuxedo;
+
+                public static class Checks
+                {
+                    [Refinement("The number must be odd, but was '{value}'")]
+                    public static bool Odd(int value) => value % 2 != 0;
+                }
+                """
+            )
+        );
+
+        try
+        {
+            var compilation = CSharpCompilation.Create(
+                "consumer",
+                [
+                    CSharpSyntaxTree.ParseText(
+                        """
+                        using Tuxedo;
+
+                        public static class LocalChecks
+                        {
+                            [Refinement("The number must be positive")]
+                            public static bool Positive(int value) => value > 0;
+                        }
+
+                        public class UseIt
+                        {
+                            public static void Method()
+                            {
+                                var local = PositiveInt.Parse(1);
+                                var foreign = OddInt.Parse(4);
+                            }
+                        }
+                        """
+                    ),
+                ],
+                [
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    MetadataReference.CreateFromFile(libraryPath),
+                ]
+            );
+
+            CSharpGeneratorDriver
+                .Create(new RefinementSourceGenerator())
+                .RunGeneratorsAndUpdateCompilation(
+                    compilation,
+                    out var generated,
+                    out var generatorDiagnostics
+                );
+
+            Assert.True(
+                generatorDiagnostics.All(x => x.Severity != DiagnosticSeverity.Error),
+                "the generator failed: " + string.Join(", ", generatorDiagnostics)
+            );
+
+            var messages = await AnalyserMessages(generated);
+
+            Assert.Single(messages);
+            Assert.Equal("The number must be odd, but was '4'", messages[0]);
+        }
+        finally
+        {
+            File.Delete(libraryPath);
+        }
+    }
 }
