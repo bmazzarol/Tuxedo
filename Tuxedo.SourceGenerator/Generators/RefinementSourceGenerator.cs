@@ -471,11 +471,9 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 if (!hintNames.TryClaim(hintName))
                 {
                     context.ReportDiagnostics(
-                        ImmutableArray.Create(
-                            FirebreakDescriptors.DuplicateHintName.Fail(
-                                details.PredicateDetails.MethodDeclaration,
-                                hintName
-                            )
+                        FirebreakDescriptors.DuplicateHintName.Fail(
+                            details.PredicateDetails.MethodDeclaration,
+                            hintName
                         )
                     );
                     continue;
