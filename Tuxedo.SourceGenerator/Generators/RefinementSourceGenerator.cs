@@ -98,16 +98,14 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                         () => BuildRefinedTypeDetails(attributeContext, token),
                         attributeContext.TargetNode,
                         GeneratorFailure,
-                        ImmutableArray.Create(
-                            ((MethodDeclarationSyntax)attributeContext.TargetNode).Identifier.Text
-                        )
+                        ((MethodDeclarationSyntax)attributeContext.TargetNode).Identifier.Text
                     )
             )
-            .Collect();
+            .PartitionResults();
 
         context.RegisterSourceOutput(
             refinements,
-            (ctx, results) => GenerateRefinedTypes(ctx, results)
+            (ctx, partition) => GenerateRefinedTypes(ctx, partition)
         );
     }
 
@@ -121,19 +119,42 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
     }
 
     /// <summary>
-    /// Why the decorated method cannot be a refinement predicate, or null when
-    /// it can.
+    /// Guards the decorated method against being a refinement predicate.
     /// </summary>
     /// <remarks>
     /// The generated <c>TryParse</c> calls the predicate with the raw value and,
     /// for a predicate that supplies its own message, an out parameter. Anything
-    /// else has nowhere to go.
+    /// else has nowhere to go. This is the guard shape
+    /// <c>Result&lt;T&gt;.Guard</c> takes: it returns the located failure that
+    /// makes the method unacceptable, or null when the shape is a refinement.
     /// </remarks>
+    /// <param name="methodDeclaration">The decorated method.</param>
+    /// <returns>
+    /// The located failure, or null when the shape is a refinement.
+    /// </returns>
+    private static GenerationError? RefinementShapeProblem(
+        MethodDeclarationSyntax methodDeclaration
+    )
+    {
+        var problem = DescribeShapeProblem(methodDeclaration);
+        return problem is null
+            ? null
+            : RefinementResolutionFailure.Fail(
+                $"{methodDeclaration.Identifier.Text} is decorated with [Refinement], but "
+                    + problem,
+                methodDeclaration
+            );
+    }
+
+    /// <summary>
+    /// Why the decorated method cannot be a refinement predicate, or null when
+    /// it can.
+    /// </summary>
     /// <param name="methodDeclaration">The decorated method.</param>
     /// <returns>
     /// A description of the problem, or null when the shape is a refinement.
     /// </returns>
-    private static string? RefinementShapeProblem(MethodDeclarationSyntax methodDeclaration)
+    private static string? DescribeShapeProblem(MethodDeclarationSyntax methodDeclaration)
     {
         var returnType = methodDeclaration.ReturnType.ToString();
         if (
@@ -174,16 +195,11 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
     {
         var methodDeclarationSyntax = (MethodDeclarationSyntax)ctx.TargetNode;
 
-        var shapeProblem = RefinementShapeProblem(methodDeclarationSyntax);
-        if (shapeProblem is not null)
+        // the shape check is a guard: it hands back the located failure when
+        // the predicate cannot be a refinement, or null when the shape fits
+        if (RefinementShapeProblem(methodDeclarationSyntax) is GenerationError shapeProblem)
         {
-            throw new LocatedFailureException(
-                RefinementResolutionFailure.Fail(
-                    $"{methodDeclarationSyntax.Identifier.Text} is decorated with [Refinement], but "
-                        + shapeProblem,
-                    methodDeclarationSyntax
-                )
-            );
+            throw new LocatedFailureException(shapeProblem);
         }
 
         // get the namespace
@@ -425,11 +441,9 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
 
     private static void GenerateRefinedTypes(
         SourceProductionContext context,
-        ImmutableArray<Result<RefinedTypeDetails>> results
+        PartitionedResult<RefinedTypeDetails> partition
     )
     {
-        var partition = FirebreakPipeline.Partition(results);
-
         // a refinement that could not be built is reported, the ones that could
         // are still generated
         context.ReportDiagnostics(partition);
@@ -472,7 +486,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 () => RenderRefinedType(details),
                 details.PredicateDetails.MethodDeclaration,
                 GeneratorFailure,
-                ImmutableArray.Create(details.RefinedType ?? "refined type")
+                details.RefinedType ?? "refined type"
             );
 
             context.AddSourceOrReport(hintName, source);
@@ -489,7 +503,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 () => RenderRefinementService(generated.ToImmutableArray()),
                 null,
                 GeneratorFailure,
-                ImmutableArray.Create("RefinementService")
+                "RefinementService"
             );
 
             context.AddSourceOrReport("RefinementService.g.cs", service);
