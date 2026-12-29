@@ -26,9 +26,9 @@
     <PackageVersion Include="System.Text.Json" Version="8.0.5" />
     <PackageVersion Include="TypeNameFormatter.Sources" Version="1.1.2" />
     <PackageVersion Include="ValueTaskSupplement" Version="1.1.0" />
-    <PackageVersion Include="Docfx.Common" Version="2.78.4" />
-    <PackageVersion Include="Docfx.Plugins" Version="2.78.4" />
-    <PackageVersion Include="Docfx.DataContracts.Common" Version="2.78.4" />
+    <PackageVersion Include="Docfx.Common" Version="2.82.0" />
+    <PackageVersion Include="Docfx.Plugins" Version="2.82.0" />
+    <PackageVersion Include="Docfx.DataContracts.Common" Version="2.82.0" />
     <PackageVersion Include="System.Composition" Version="10.0.10" />
   </ItemGroup>
   <!-- Test packages -->
