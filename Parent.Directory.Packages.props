@@ -11,25 +11,25 @@
   </PropertyGroup>
   <!-- Project packages -->
   <ItemGroup>
-    <PackageVersion Include="Cutout" Version="1.0.9" Condition="$(BuiltInMonoRepo) != 'true'" />
-    <PackageVersion Include="Firebreak" Version="1.0.5" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Cutout" Version="1.2.0" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Firebreak" Version="2.0.0" Condition="$(BuiltInMonoRepo) != 'true'" />
     <PackageVersion Include="Humanizer.Core" Version="2.14.1" />
-    <PackageVersion Include="Pasted" Version="1.0.2" Condition="$(BuiltInMonoRepo) != 'true'" />
+    <PackageVersion Include="Pasted" Version="1.1.0" Condition="$(BuiltInMonoRepo) != 'true'" />
     <PackageVersion Include="Polyfill" Version="8.9.1" />
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.403" />
     <PackageVersion Include="Microsoft.Build.Tasks.Git" Version="10.0.403" />
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
     <PackageVersion Include="Microsoft.CSharp" Version="4.7.0" />
     <PackageVersion Include="System.Text.Json" Version="8.0.5" />
     <PackageVersion Include="TypeNameFormatter.Sources" Version="1.1.2" />
     <PackageVersion Include="ValueTaskSupplement" Version="1.1.0" />
-    <PackageVersion Include="Docfx.Common" Version="2.78.4" />
-    <PackageVersion Include="Docfx.Plugins" Version="2.78.4" />
-    <PackageVersion Include="Docfx.DataContracts.Common" Version="2.78.4" />
-    <PackageVersion Include="System.Composition" Version="9.0.0" />
+    <PackageVersion Include="Docfx.Common" Version="2.82.0" />
+    <PackageVersion Include="Docfx.Plugins" Version="2.82.0" />
+    <PackageVersion Include="Docfx.DataContracts.Common" Version="2.82.0" />
+    <PackageVersion Include="System.Composition" Version="10.0.10" />
   </ItemGroup>
   <!-- Test packages -->
   <ItemGroup>
