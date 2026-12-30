@@ -94,7 +94,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 "Tuxedo.RefinementAttribute",
                 IsRefinementMethod,
                 (attributeContext, token) =>
-                    FirebreakPipeline.Capture(
+                    Result.Capture(
                         () => BuildRefinedTypeDetails(attributeContext, token),
                         attributeContext.TargetNode,
                         GeneratorFailure,
@@ -480,7 +480,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 }
             }
 
-            var source = FirebreakPipeline.Capture(
+            var source = Result.Capture(
                 () => RenderRefinedType(details),
                 details.PredicateDetails.MethodDeclaration,
                 GeneratorFailure,
@@ -497,7 +497,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
 
         if (generated.Count > 0)
         {
-            var service = FirebreakPipeline.Capture(
+            var service = Result.Capture(
                 () => RenderRefinementService(generated.ToImmutableArray()),
                 null,
                 GeneratorFailure,
