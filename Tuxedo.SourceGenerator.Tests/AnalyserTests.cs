@@ -11,7 +11,7 @@ public sealed class AnalyserTests
     public Task Case1()
     {
         var context = new CSharpAnalyzerTest<
-            DoNotUseDefaultRefinedTypeInstanceAnalyzer,
+            DoNotUseDefaultRefinedTypeInstanceAnalyser,
             DefaultVerifier
         >
         {
@@ -47,7 +47,7 @@ public sealed class AnalyserTests
     public Task Case2()
     {
         var context = new CSharpAnalyzerTest<
-            DoNotUseNewRefinedTypeInstanceAnalyzer,
+            DoNotUseNewRefinedTypeInstanceAnalyser,
             DefaultVerifier
         >
         {
@@ -172,7 +172,7 @@ public sealed class AnalyserTests
     )]
     public Task Case4()
     {
-        var context = new CSharpAnalyzerTest<MissingFailureMessageAnalyzer, DefaultVerifier>
+        var context = new CSharpAnalyzerTest<MissingFailureMessageAnalyser, DefaultVerifier>
         {
             ReferenceAssemblies = References.Net8AndOurs.Value,
             TestCode = """
@@ -242,7 +242,7 @@ public sealed class AnalyserTests
     [Fact(DisplayName = "A Refinement attribute that only names the refined type has no message")]
     public Task Case5()
     {
-        var context = new CSharpAnalyzerTest<MissingFailureMessageAnalyzer, DefaultVerifier>
+        var context = new CSharpAnalyzerTest<MissingFailureMessageAnalyser, DefaultVerifier>
         {
             ReferenceAssemblies = References.Net8AndOurs.Value,
             TestCode = """

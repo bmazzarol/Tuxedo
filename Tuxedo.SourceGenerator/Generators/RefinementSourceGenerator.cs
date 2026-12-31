@@ -1,6 +1,5 @@
 #pragma warning disable MA0051
 
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Text;
 using Firebreak;
@@ -395,6 +394,11 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         var hintNames = new HintNameRegistry();
         var generated = new List<RefinedTypeDetails>();
 
+        // one buffer for the whole pass. The templates are Cutout generated
+        // WriteXxx(this StringBuilder builder, ...) methods, so the buffer is
+        // handed down and cleared by the renderer rather than allocated per file
+        var builder = new StringBuilder();
+
         foreach (var details in partition.Values)
         {
             // claim the name before rendering. The service below can only know
@@ -422,7 +426,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
             }
 
             var source = Result.Capture(
-                () => RenderRefinedType(details),
+                () => RenderRefinedType(builder, details),
                 details.PredicateDetails.MethodDeclaration,
                 Descriptors.GeneratorFailure,
                 details.RefinedType ?? "refined type"
@@ -439,7 +443,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         if (generated.Count > 0)
         {
             var service = Result.Capture(
-                () => RenderRefinementService(generated.ToImmutableArray()),
+                () => RenderRefinementService(builder, generated.ToImmutableArray()),
                 null,
                 Descriptors.GeneratorFailure,
                 "RefinementService"
@@ -449,9 +453,13 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         }
     }
 
-    private static string RenderRefinedType(RefinedTypeDetails refinedTypeDetails)
+    private static string RenderRefinedType(
+        StringBuilder builder,
+        RefinedTypeDetails refinedTypeDetails
+    )
     {
-        var builder = new StringBuilder();
+        builder.Clear();
+
         if (refinedTypeDetails.AlternativeType is not null)
         {
             builder.WriteMultiRefinedType(refinedTypeDetails);
@@ -464,9 +472,12 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         return builder.ToString();
     }
 
-    private static string RenderRefinementService(ImmutableArray<RefinedTypeDetails> details)
+    private static string RenderRefinementService(
+        StringBuilder builder,
+        ImmutableArray<RefinedTypeDetails> details
+    )
     {
-        var builder = new StringBuilder();
+        builder.Clear();
         builder.WriteRefinementService(details);
         return builder.ToString();
     }
