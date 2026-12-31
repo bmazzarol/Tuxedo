@@ -18,65 +18,6 @@ namespace Tuxedo.SourceGenerator;
 [Generator]
 public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
 {
-    private const string DiagnosticCategory = "Tuxedo";
-
-    /// <summary>
-    /// A method decorated with <c>RefinementAttribute</c> could not be turned
-    /// into a refined type.
-    /// </summary>
-    private static readonly DiagnosticDescriptor RefinementResolutionFailure =
-        new DiagnosticDescriptor(
-            "TUX005",
-            "Refinement resolution error",
-            "{0}",
-            DiagnosticCategory,
-            DiagnosticSeverity.Error,
-            isEnabledByDefault: true,
-            helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX005.html"
-        );
-
-    /// <summary>
-    /// The refined type the generator would have written is not a name C# can
-    /// compile.
-    /// </summary>
-    private static readonly DiagnosticDescriptor InvalidRefinedTypeName = new DiagnosticDescriptor(
-        "TUX006",
-        "Invalid refined type name",
-        "{0}",
-        DiagnosticCategory,
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true,
-        helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX006.html"
-    );
-
-    /// <summary>
-    /// A stage of the generator threw something it should not have.
-    /// </summary>
-    private static readonly DiagnosticDescriptor GeneratorFailure = new DiagnosticDescriptor(
-        "TUX007",
-        "Generator failure",
-        "The Tuxedo generator failed while generating {0}: {1}",
-        DiagnosticCategory,
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true,
-        helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX007.html"
-    );
-
-    /// <summary>
-    /// The predicate of a refinement cannot be reached from the refined type the
-    /// generator is about to write, so the generated code would not compile.
-    /// </summary>
-    private static readonly DiagnosticDescriptor UnreachablePredicate = new DiagnosticDescriptor(
-        "TUX008",
-        "Unreachable refinement predicate",
-        "{0} is decorated with [Refinement], but the refined type {1} cannot call the predicate "
-            + "because {2}",
-        DiagnosticCategory,
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true,
-        helpLinkUri: "https://bmazzarol.github.io/Tuxedo/rules/TUX008.html"
-    );
-
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -97,7 +38,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                     Result.Capture(
                         () => BuildRefinedTypeDetails(attributeContext, token),
                         attributeContext.TargetNode,
-                        GeneratorFailure,
+                        Descriptors.GeneratorFailure,
                         ((MethodDeclarationSyntax)attributeContext.TargetNode).Identifier.Text
                     )
             )
@@ -139,7 +80,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         var problem = DescribeShapeProblem(methodDeclaration);
         return problem is null
             ? null
-            : RefinementResolutionFailure.Fail(
+            : Descriptors.RefinementResolutionFailure.Fail(
                 $"{methodDeclaration.Identifier.Text} is decorated with [Refinement], but "
                     + problem,
                 methodDeclaration
@@ -210,7 +151,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         if (methodSymbol is null)
         {
             throw new LocatedFailureException(
-                RefinementResolutionFailure.Fail(
+                Descriptors.RefinementResolutionFailure.Fail(
                     $"{methodDeclarationSyntax.Identifier.Text} is decorated with [Refinement], but the "
                         + "method behind it could not be resolved",
                     methodDeclarationSyntax
@@ -267,7 +208,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         if (!IsValidTypeName(refinedType))
         {
             throw new LocatedFailureException(
-                InvalidRefinedTypeName.Fail(
+                Descriptors.InvalidRefinedTypeName.Fail(
                     $"{methodSymbol.ToDisplayString()} is decorated with [Refinement], but "
                         + $"'{refinedType}' is not a valid name for a refined type",
                     methodDeclarationSyntax
@@ -283,7 +224,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
         if (reachabilityProblem is not null)
         {
             throw new LocatedFailureException(
-                UnreachablePredicate.Fail(
+                Descriptors.UnreachablePredicate.Fail(
                     methodDeclarationSyntax,
                     methodSymbol.ToDisplayString(),
                     refinedType,
@@ -471,7 +412,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
                 if (!hintNames.TryClaim(hintName))
                 {
                     context.ReportDiagnostics(
-                        Descriptors.DuplicateHintName.Fail(
+                        Firebreak.Descriptors.DuplicateHintName.Fail(
                             details.PredicateDetails.MethodDeclaration,
                             hintName
                         )
@@ -483,7 +424,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
             var source = Result.Capture(
                 () => RenderRefinedType(details),
                 details.PredicateDetails.MethodDeclaration,
-                GeneratorFailure,
+                Descriptors.GeneratorFailure,
                 details.RefinedType ?? "refined type"
             );
 
@@ -500,7 +441,7 @@ public sealed partial class RefinementSourceGenerator : IIncrementalGenerator
             var service = Result.Capture(
                 () => RenderRefinementService(generated.ToImmutableArray()),
                 null,
-                GeneratorFailure,
+                Descriptors.GeneratorFailure,
                 "RefinementService"
             );
 
