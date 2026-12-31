@@ -12,7 +12,7 @@ namespace Tuxedo.SourceGenerator.Analysers;
 /// An analyser that ensures that the `FailureMessage` is set on the Refinement attribute, or the method returns a string
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class MissingFailureMessageAnalyzer : DiagnosticAnalyzer
+public sealed class MissingFailureMessageAnalyser : DiagnosticAnalyzer
 {
     private static readonly DiagnosticDescriptor Rule = new(
         RuleIdentifiers.MissingFailureMessage,

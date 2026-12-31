@@ -28,8 +28,22 @@ internal sealed record RefinedTypeDetails(
     /// A refinement in the global namespace has no namespace to qualify with,
     /// and writing <c>&lt;global namespace&gt;.Type</c> is not valid C#.
     /// </remarks>
-    public string QualifiedRefinedType =>
-        string.IsNullOrEmpty(Namespace) ? RefinedType! : $"{Namespace}.{RefinedType}";
+    /// <summary>
+    /// The refined type as it must be written in generated code.
+    /// </summary>
+    /// <remarks>
+    /// A refinement in the global namespace has no namespace to qualify with,
+    /// and writing <c>&lt;global namespace&gt;.Type</c> is not valid C#.
+    /// <para>
+    /// The templates read this several times per model, so it is computed once.
+    /// There is no lock: the generator builds each model on one thread per
+    /// pass, and a racing double compute would produce the same value.
+    /// </para>
+    /// </remarks>
+    public string QualifiedRefinedType
+    {
+        get { return _qualifiedRefinedType ??= ComputeQualifiedRefinedType(); }
+    }
 
     /// <summary>
     /// The name of the service method that tests this refined type.
@@ -37,8 +51,19 @@ internal sealed record RefinedTypeDetails(
     /// <remarks>
     /// The name is qualified by the namespace, so two refined types that share
     /// a simple name in different namespaces do not collide in the service.
+    /// Sanitising it is not free, so it is computed once per model.
     /// </remarks>
-    public string ServiceMethodName => "TestAgainst" + QualifiedRefinedType.SanitizeName();
+    public string ServiceMethodName
+    {
+        get { return _serviceMethodName ??= "TestAgainst" + QualifiedRefinedType.SanitizeName(); }
+    }
+
+    private string ComputeQualifiedRefinedType() =>
+        string.IsNullOrEmpty(Namespace) ? RefinedType! : $"{Namespace}.{RefinedType}";
+
+    private string? _qualifiedRefinedType;
+
+    private string? _serviceMethodName;
 
     public bool IsTuple =>
         RawType?.StartsWith("(", StringComparison.Ordinal) == true

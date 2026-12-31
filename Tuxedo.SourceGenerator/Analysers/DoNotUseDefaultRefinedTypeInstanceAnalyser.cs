@@ -2,26 +2,26 @@
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Operations;
 
 namespace Tuxedo.SourceGenerator.Analysers;
 
 /// <summary>
-/// An analyser that prevents new construction of refined types
+/// An analyser that prevents default assignment to refined types
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class DoNotUseNewRefinedTypeInstanceAnalyzer : DiagnosticAnalyzer
+public sealed class DoNotUseDefaultRefinedTypeInstanceAnalyser : DiagnosticAnalyzer
 {
     private static readonly DiagnosticDescriptor Rule = new(
-        RuleIdentifiers.DoNotUseNew,
-        "Using new to construct refined types is prohibited",
-        "Type '{0}' cannot be constructed with the new keyword as it is prohibited",
+        RuleIdentifiers.DoNotUseDefault,
+        "Using default for refined types is prohibited",
+        "Type '{0}' cannot be constructed with default as it is prohibited",
         RuleCategories.Usage,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A refined type created with the new keyword is always invalid, use the Parse or TryParse method instead.",
-        helpLinkUri: $"https://bmazzarol.github.io/Tuxedo/rules/{RuleIdentifiers.DoNotUseNew}.html"
+        description: "A refined type created with a default expression is always invalid, use the Parse or TryParse method instead.",
+        helpLinkUri: $"https://bmazzarol.github.io/Tuxedo/rules/{RuleIdentifiers.DoNotUseDefault}.html"
     );
 
     /// <inheritdoc />
@@ -40,23 +40,27 @@ public sealed class DoNotUseNewRefinedTypeInstanceAnalyzer : DiagnosticAnalyzer
                 return;
             }
 
-            compilationContext.RegisterOperationAction(Analyze, OperationKind.ObjectCreation);
+            compilationContext.RegisterSyntaxNodeAction(
+                Analyze,
+                SyntaxKind.DefaultLiteralExpression
+            );
+            compilationContext.RegisterSyntaxNodeAction(Analyze, SyntaxKind.DefaultExpression);
         });
     }
 
-    private static void Analyze(OperationAnalysisContext ctx)
+    private static void Analyze(SyntaxNodeAnalysisContext ctx)
     {
-        if (
-            ctx.Operation is not IObjectCreationOperation { Type: INamedTypeSymbol symbol } o
-            || !symbol.IsRefinedType()
-        )
+        var typeInfo = ctx
+            .SemanticModel.GetTypeInfo(ctx.Node, cancellationToken: ctx.CancellationToken)
+            .Type;
+        if (typeInfo is not INamedTypeSymbol symbol || !symbol.IsRefinedType())
         {
             return;
         }
 
         var diagnostic = Diagnostic.Create(
             descriptor: Rule,
-            location: o.Syntax.GetLocation(),
+            location: ctx.Node.GetLocation(),
             messageArgs: symbol.Name
         );
 

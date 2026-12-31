@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Security;
+using System.Text;
 
 namespace Tuxedo.SourceGenerator;
 
@@ -37,7 +38,22 @@ internal static class StringExtensions
             return string.Empty;
         }
 
-        return new string(value.Where(char.IsLetterOrDigit).ToArray());
+        // one buffer and one string. Where(char.IsLetterOrDigit).ToArray()
+        // allocates an iterator, an array and the string, and the buffer is the
+        // only one of those the result needs
+#pragma warning disable S3267 // the buffer is the point: the LINQ form pays for an array the result does not need
+        var builder = new StringBuilder(value.Length);
+
+        foreach (var character in value)
+        {
+            if (char.IsLetterOrDigit(character))
+            {
+                builder.Append(character);
+            }
+        }
+#pragma warning restore S3267
+
+        return builder.ToString();
     }
 
     public static string? EscapeXml(this string? value)
