@@ -34,7 +34,7 @@
     <PackageReference
       Include="Firebreak"
       PrivateAssets="all"
-      IncludeAssets="runtime"
+      IncludeAssets="runtime; compile"
       Condition="$(BuiltInMonoRepo) != 'true'"
     />
   </ItemGroup>
